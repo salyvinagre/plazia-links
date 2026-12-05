@@ -253,7 +253,11 @@ delivery:
               path: /health
               status: 200
     environments:
-      id-5: &printer_preview
+      production:
+        policy: production
+    policies:
+      preview:
+        kind: preview
         destinations:
           remote:
             enabled: true
@@ -272,13 +276,6 @@ delivery:
             PLZK_WORKER_SMTP_FROM: links@plazia.test
             PLZK_WORKER_SMTP_PORT: '1025'
             PLZK_WORKER_SMTP_SECURITY: plain
-      id-6: *printer_preview
-      id-7: *printer_preview
-      production:
-        policy: production
-    policies:
-      preview:
-        kind: preview
       production:
         kind: production
         configuration:
