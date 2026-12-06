@@ -33,7 +33,7 @@ def principal():
     )
 
 
-async def test_openfga_reader_manager_machine_and_denial(principal):
+async def test_openfga_reader_manager_application_and_denial(principal):
     authority = OpenFgaOrganizationAuthority("http://localhost:8080", "store", "model")
     context = RequestContext.for_actor(
         actor_id=principal.subject,
@@ -45,7 +45,7 @@ async def test_openfga_reader_manager_machine_and_denial(principal):
     authority._authorization._client = AsyncMock()
     authority._authorization._client.check.return_value.allowed = True
     await authority.require(AuthorizationAttempt(principal, "links:read", context))
-    assert authority._authorization._client.check.await_args.args[0].relation == "reader"
+    assert authority._authorization._client.check.await_args.args[0].relation == "can_read_links"
     for permission in (
         "pools:read",
         "pixels:read",
@@ -59,16 +59,19 @@ async def test_openfga_reader_manager_machine_and_denial(principal):
             )
         )
         relation = authority._authorization._client.check.await_args.args[0].relation
-        assert relation == ("reader" if permission.endswith(":read") else "manager")
+        assert relation == (
+            "can_read_links" if permission.endswith(":read") else "can_manage_links"
+        )
     await authority.require(
         AuthorizationAttempt(
-            replace(principal, subject="mch_0199a112345670008000000000000004"),
+            replace(principal, subject="app_0199a112345670008000000000000004"),
             "links:create",
             context,
         )
     )
     request = authority._authorization._client.check.await_args.args[0]
-    assert request.relation == "manager" and request.user.startswith("machine:mch_")
+    assert request.relation == "can_manage_links"
+    assert request.user == "application:app_0199a112345670008000000000000004"
     assert request.object == "organization:" + ORG_A
     authority._authorization._client.check.return_value.allowed = False
     with pytest.raises(AccessDeniedError):

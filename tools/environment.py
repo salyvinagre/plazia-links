@@ -28,7 +28,6 @@ _PROVIDED = frozenset(
     {
         "PLZK_OPENFGA_URL",
         "PLZK_OPENFGA_STORE_ID",
-        "PLZK_OPENFGA_MODEL_ID",
         "PLZK_SCHEMA_DATABASE_ID",
     }
 )

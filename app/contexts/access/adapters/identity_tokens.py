@@ -5,7 +5,7 @@ from typing import cast
 from plazia_authlib.authn.contracts import SharedIdentityRejectedError
 from plazia_authlib.authn.verifier import DiscoveryBackedSharedIdentityVerifier
 from shared_http.httpx import HttpxTextClient
-from shared_identity import MachineId, OrganizationId, UserId
+from shared_identity import ApplicationId, OrganizationId, UserId
 
 from app.contexts.access.domain.principal import (
     AccessUnavailableError,
@@ -38,10 +38,10 @@ class IdentityTokenVerifier:
                 token=token, audience=self.audience
             )
             subject = cast(str, claims["sub"])
-            canonical = MachineId(subject) if subject.startswith("mch_") else UserId(subject)
+            canonical = ApplicationId(subject) if subject.startswith("app_") else UserId(subject)
             issuer = cast(str, claims["iss"])
             if issuer not in self._issuers or (
-                issuer != self.issuer and not isinstance(canonical, MachineId)
+                issuer != self.issuer and not isinstance(canonical, ApplicationId)
             ):
                 raise InvalidCredentialsError
             confirmation = cast(dict[str, str], claims.get("cnf", {}))

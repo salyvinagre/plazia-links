@@ -25,7 +25,7 @@ bulk deletion and whole-pool deletion in both runtime modes. A Flyway V2
 migration preserves applied V1 and enables the new lifecycle.
 
 ## Boundaries
-No live account provisioning, deployment or external recipient email is performed. The local issuer, disposable services and SMTP capture provide local acceptance evidence. The shared authz registry lacks a Links fragment; the organization-level adapter consumes existing reader/manager relations. Deployment alignment updates the shared PostgreSQL claim and its Flyway projection.
+No live account provisioning, deployment or external recipient email is performed. The local issuer, disposable services and SMTP capture provide local acceptance evidence. The shared authorization registry owns Links permissions through the [Identity contract](../../../docs/IDENTITY.md). Deployment alignment updates the shared PostgreSQL claim and its Flyway projection.
 Production activation and worker qualification remain deferred until Identity deploys.
 
 ## Client-private management vocabulary · 2026-11-07
@@ -33,9 +33,9 @@ Production activation and worker qualification remain deferred until Identity de
 `client_private` identifies pools/links owned by the verified issuer, organization
 and client ID. `private_clients` is the organization policy requiring those
 clients to use private high-entropy links; it grants no authority. The operator
-uses `--private-client`. Additional trusted `machine_issuers` admit only machine
-access tokens; the browser issuer, scopes, active bindings and OpenFGA checks
-retain their existing responsibilities.
+uses `--private-client`. Additional trusted `machine_issuers` admit signed OAuth
+application subjects for the Links audience. Links workloads require an
+organization-scoped grant through the [Identity contract](../../../docs/IDENTITY.md).
 
 The clean cutover has no legacy wire/configuration aliases. Forward migration
 V7 preserves ownership, codes, original receipt results and seven-day expiry,

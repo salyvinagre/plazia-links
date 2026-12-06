@@ -113,7 +113,8 @@ def test_ordered_deployment_projection_is_consumed_by_each_runtime(
     assert config_file.stat().st_mode & 0o777 == 0o444
     assert tmp_path.stat().st_mode & 0o077 == 0
     assert not selected.enabled
-    assert not config.resolve(environment=environment, destination="remote", env=env).enabled
+    remote = config.resolve(environment=environment, destination="remote", env=env)
+    assert remote.enabled == (environment != "production")
 
 
 @pytest.mark.parametrize("environment", ["pr-42", "production"])
@@ -159,7 +160,12 @@ def test_provider_claim_keeps_owner_api_worker_credentials_distinct():
     dependency = declared["delivery"]["dependencies"]["plazia-postgres-links"]
     assert set(dependency["secret_outputs"].values()) == set(claim.secret_outputs)
     selected = ReleaseConfig.from_repo(ROOT).resolve(environment="pr-42", env={})
-    assert selected.release.values["dependencies"] == ["plazia-postgres-links", "identity"]
+    assert selected.release.values["dependencies"] == [
+        "plazia-postgres-links",
+        "identity",
+        "sessions",
+        "mailpit",
+    ]
     parsed = DependencyConfig.from_mapping("plazia-postgres-links", dependency, repo_root=ROOT)
     assert parsed.infrastructure is not None
     provision = parsed.infrastructure.resolve(release_environment="pr-42", label="Links PostgreSQL")
@@ -265,6 +271,8 @@ def test_shared_secret_projection_mounts_credentials_only_into_their_consumers(t
     api = payload["api"]["environment"]
     worker = payload["activation-email"]["environment"]
     assert api["PLZK_DATABASE_URL_FILE"].endswith("plzk_database_url")
+    assert api["PLZK_OPENFGA_MODEL_ID_FILE"].endswith("plzk_openfga_model_id")
+    assert "PLZK_OPENFGA_MODEL_ID_FILE" not in worker
     assert worker["PLZK_WORKER_DATABASE_URL_FILE"].endswith("plzk_worker_database_url")
     assert "PLZK_SCHEMA_DATABASE_URL_FILE" not in api | worker
     assert "PLZK_IDENTITY_CLIENT_SECRET_FILE" not in worker
@@ -358,6 +366,8 @@ def test_printer_preview_enables_only_the_remote_links_release(environment):
     dependencies = DependencyCatalog.from_repo(ROOT).for_plan(environment, DependencyPhase.BEFORE)
     (identity,) = (dependency for dependency in dependencies if dependency.name == "identity")
     assert not identity.lifecycle
+    assert "PLZK_OPENFGA_MODEL_ID" not in identity.secret_outputs
+    assert "PLZK_OPENFGA_MODEL_ID" in remote.required_secrets
     steps = remote.release.values["stack"]["up"]["steps"]
     assert all(step["kind"] != "secrets_ensure" for step in steps)
 

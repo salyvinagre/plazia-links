@@ -159,7 +159,9 @@ rate limits. This pass adds no Redis provider: the inspected current root
 capability catalog has none. Identity/OpenFGA installation outputs and SMTP
 bindings come from their owners. The Identity dependency consumes the
 already-ready provider without deploying or destroying it, and projects its
-OpenFGA URL/store/model bindings. The management session bearer stays transient
+OpenFGA URL and store bindings. Publish the packaged authorization model with the
+OpenFGA bootstrap owner, then pass its immutable ID as `PLZK_OPENFGA_MODEL_ID`
+or `PLZK_OPENFGA_MODEL_ID_FILE`. The management session bearer stays transient
 between provider hooks and never enters runtime secret mounts. Releases require explicit
 PLZK_WORKER_SMTP_HOST and PLZK_WORKER_SMTP_FROM; username, port and TLS mode
 use the worker TOML section unless explicitly supplied as worker-only

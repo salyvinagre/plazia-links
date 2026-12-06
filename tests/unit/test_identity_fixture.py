@@ -38,7 +38,8 @@ async def test_fixture_claims_reach_production_authentication(custom):
 
 
 @pytest.mark.parametrize("trailing_slash", [False, True])
-async def test_machine_issuer_preserves_browser_authority_and_verified_tenant(trailing_slash):
+async def test_application_issuer_preserves_browser_authority_and_verified_tenant(trailing_slash):
+    application = "app_0199a112345670008000000000000004"
     with LinksIssuer() as browser, LinksIssuer() as machine, LinksIssuer() as unknown:
         suffix = "/" if trailing_slash else ""
         config = type(browser.config())(
@@ -49,33 +50,30 @@ async def test_machine_issuer_preserves_browser_authority_and_verified_tenant(tr
             }
         )
         runtime = AccessRuntime.build(config, MemoryState())
-        try:
-            principal = await runtime.tokens.access_token(
-                machine.authority.issue_machine_credential(
-                    machine.identity.machine, machine.identity.client
-                )
+
+        def credential(issuer, *, audience=None, **claims):
+            return issuer.authority.issue_machine_credential(
+                issuer.identity.machine,
+                issuer.identity.client,
+                audience=audience,
+                claim_overrides={"sub": application, **claims},
             )
+
+        try:
+            principal = await runtime.tokens.access_token(credential(machine))
             assert principal.issuer == machine.url
-            assert principal.subject == machine.identity.machine.id
+            assert principal.subject == application
+            assert principal.client_id == machine.identity.client.client_id
             assert str(principal.organization_id) == ORG_A
             human = await runtime.tokens.access_token(bearer(browser)["Authorization"][7:])
             assert human.issuer == browser.url
             assert config.authorization_endpoint == browser.url + "/oauth2/auth"
             for token in (
                 bearer(machine)["Authorization"][7:],
-                unknown.authority.issue_machine_credential(
-                    unknown.identity.machine, unknown.identity.client
-                ),
-                machine.authority.issue_machine_credential(
-                    machine.identity.machine,
-                    machine.identity.client,
-                    audience="https://printer.example/api/v1",
-                ),
-                machine.authority.issue_machine_credential(
-                    machine.identity.machine,
-                    machine.identity.client,
-                    claim_overrides={"iss": browser.url},
-                ),
+                credential(unknown),
+                credential(machine, audience="https://printer.example/api/v1"),
+                credential(machine, iss=browser.url),
+                credential(machine, sub=machine.identity.machine.id),
             ):
                 with pytest.raises(InvalidCredentialsError):
                     await runtime.tokens.access_token(token)

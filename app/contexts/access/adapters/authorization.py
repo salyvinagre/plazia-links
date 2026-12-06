@@ -42,8 +42,8 @@ class OpenFgaOrganizationAuthority:
             raise AccessUnavailableError
         identity = attempt.context.actor_context
         subject = (
-            AuthzSubjectRef.machine(actor.subject)
-            if actor.subject.startswith("mch_")
+            AuthzSubjectRef.application(actor.subject)
+            if actor.subject.startswith("app_")
             else AuthzSubjectRef.user(actor.subject)
         )
         request = AuthzCheckRequest(

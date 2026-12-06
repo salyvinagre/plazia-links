@@ -5,21 +5,23 @@ Register a confidential authorization-code client with callback {public_base}/au
 
 API credentials follow Identity's signed RS256 RFC9068 profile: typ at+jwt, matching iss/aud, canonical org UUIDv7, sub, client_id, scope, exp/iat and jti. Tokens with cnf.jkt must use DPoP and provide a valid proof for the configured public origin/path and HTTP method. Proof replay uses atomic Redis NX. Cookies never authorize the API. The protocol owner is `plazia_authlib.authn`: its OAuth client supplies the resource during the PKCE exchange, and its JWT reader validates access and ID token profiles. Links maps verified claims to its canonical principals, pins the credential destination, and owns browser sessions and the Redis replay store.
 
-The portfolio OpenFGA organization model must contain reader and manager relations. User/machine subjects use shared canonical usr_/mch_ IDs. An owner/admin/business manager may mutate Links within its organization; organization reader authority permits reads. Tokens' client capabilities constrain every action independently. Checks use the configured immutable model ID and higher consistency, fail closed on invalid/unavailable decisions, and precede database reads. Links never writes membership tuples.
+The portfolio OpenFGA organization model checks `can_read_links` and `can_manage_links`. People use canonical `usr_` IDs and inherit Links permissions from their organization role. OAuth workloads use canonical `app_` IDs and need an explicit `links_operator` grant for that organization. Token capabilities constrain each action independently. Checks use the configured immutable model ID and higher consistency, fail closed on invalid/unavailable decisions, and precede database reads. Links never writes membership tuples.
 
 The API also checks an active local issuer+org binding. The operator binds the canonical organization directly; no local user, workspace, role or synthetic tenant is created at login. Existing management sessions lose access when authority or binding is revoked.
 
 For a machine token issued by another Identity business, configure its exact HTTPS
 issuer in `[identity].machine_issuers` in the mounted TOML (at most 16). The
 browser issuer and login endpoints stay unchanged. Additional issuers admit only
-machine access tokens for the Links audience; the verified `iss` remains the
-organization binding and part of private-pool ownership. Audience grants alone
-do not add issuer trust. Bind the organization and require private links for the
+access tokens with canonical OAuth application subjects for the Links audience.
+The verified `iss` remains part of the organization binding and private-pool
+ownership. Bind the organization and require private links for the
 client with the existing owner command using
 `bind-organization <org> --issuer <machine-issuer> --name <name> --private-client <client>`;
 `disable-organization <org> --issuer <machine-issuer>` revokes that binding. The
 issuer must be configured, and the owner credential remains required. Printer
 uses `pools:create`, `links:read`, `links:update` and `links:delete` on this audience.
+Project the workload as `application:<app-id>` with `links_operator` on its exact
+`organization:<org-id>` in the admitted model.
 
 `private_clients` records clients required to use high-entropy `client_private`
 links. It is a privacy policy, not an authorization allowlist. Private ownership
@@ -28,7 +30,7 @@ replace that ownership key. Scopes, active binding and OpenFGA checks still appl
 to first execution and replay. The previous configuration/CLI/visibility names
 have no aliases. See the [V7 cutover](DEPLOYMENT.md) before upgrading.
 
-The shared action registry maps `links.read` to organization `reader` and `links.create`, `links.update`, and `links.delete` to organization `manager`. Links consumes that registry and the shared OpenFGA adapter with its own audit source. The existing organization graph and tuple ownership are preserved; product capability and active-binding guards remain in Links.
+The shared action registry maps `links.read` to `can_read_links`. Create, update and delete use `can_manage_links`. Links uses the shared OpenFGA adapter with its own audit source and applies its token capability and active-binding guards.
 
 
 ## Deployment ownership
