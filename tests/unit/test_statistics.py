@@ -9,11 +9,14 @@ from app.contexts.links.contracts import StatisticsUnavailableError
 from tests.identity_support import ORG_B, bearer
 
 
-async def test_counts_span_pages_and_reads_do_not_count(identity_client, issuer):
+@pytest.mark.parametrize(
+    "policy", [{}, {"entropy": "high", "visibility": "client_private"}], ids=["short", "private"]
+)
+async def test_counts_span_pages_and_reads_do_not_count(identity_client, issuer, policy):
     headers = bearer(issuer)
     pool = (
         await identity_client.post(
-            "/api/v1/pools", headers=headers, json={"size": 25, "name": "Statistics"}
+            "/api/v1/pools", headers=headers, json={"size": 25, "name": "Statistics", **policy}
         )
     ).json()
     assert "statistics" not in pool
