@@ -291,7 +291,7 @@ delivery:
       remote:
         kind: remote-compose
         backend_network: plazia-edge
-        deploy_dir: /var/tmp/plazia-links
+        deploy_dir: /var/tmp/plazia
   dependencies:
     sessions:
       phase: before
