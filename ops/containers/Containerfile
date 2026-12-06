@@ -19,7 +19,7 @@ RUN useradd --uid 10001 --create-home app
 COPY --from=builder --chown=app:app /plazia-links/.venv /plazia-links/.venv
 ENV PATH="/plazia-links/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY --from=step /usr/local/bin/step /usr/local/bin/step
-COPY step-tls.sh /usr/local/bin/step-tls
+COPY --chmod=0644 step-tls.sh /usr/local/bin/step-tls
 
 USER app
 EXPOSE 8000
