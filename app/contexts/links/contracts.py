@@ -101,11 +101,7 @@ from app.contexts.links.domain.link import (
 from app.contexts.links.domain.link import (
     LinkPatch as LinkPatch,
 )
-from app.contexts.links.domain.link import (
-    PublicCode as PublicCode,
-)
 from app.contexts.links.domain.link import Visibility as Visibility
-from app.contexts.links.domain.pixel import PixelCode as PixelCode
 from app.contexts.links.domain.pixel import PixelConflictError as PixelConflictError
 from app.contexts.links.domain.pixel import PixelDraft as PixelDraft
 from app.contexts.links.domain.pixel import PixelNotFoundError as PixelNotFoundError

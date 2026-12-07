@@ -77,13 +77,14 @@ class PostgresDeliveryQueue:
         async with PostgresConnectionContext.open(self._url) as connection:
             async with connection.transaction():
                 await connection.execute("""DELETE FROM links.subscriptions s
-                    WHERE (s.created_at < now()-interval '365 days' AND NOT EXISTS (
-                        SELECT 1 FROM platform.activation_emails j
+                    WHERE coalesce((SELECT CASE
+                        WHEN j.sent_at IS NOT NULL OR j.attempts >= 5 THEN
+                            coalesce(j.sent_at,j.next_attempt_at) < now()-interval '30 days'
+                        ELSE s.created_at < now()-interval '365 days'
+                            AND NOT (l.is_active AND l.destination_url IS NOT NULL)
+                        END
+                        FROM platform.activation_emails j
                         JOIN links.links l ON l.id=j.link_id
-                        WHERE j.subscription_id=s.id AND j.sent_at IS NULL AND j.attempts < 5
-                        AND l.is_active AND l.destination_url IS NOT NULL))
-                    OR EXISTS (SELECT 1 FROM platform.activation_emails j
-                        WHERE j.subscription_id=s.id AND (
-                            j.sent_at < now()-interval '30 days'
-                            OR (j.attempts >= 5 AND j.created_at < now()-interval '30 days')))
+                        WHERE j.subscription_id=s.id),
+                        s.created_at < now()-interval '365 days')
                 """)

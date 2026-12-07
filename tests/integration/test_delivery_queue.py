@@ -91,3 +91,67 @@ async def test_claims_recovery_bounded_retries_and_runtime_roles(postgres_urls):
     finally:
         await database.close()
         await _cleanup(urls.owner, (org,))
+
+
+@pytest.mark.slow
+async def test_cleanup_retains_recent_terminal_jobs_before_subscription_age(postgres_urls):
+    urls = postgres_urls
+    org = OrganizationId.new()
+    database = PostgresDatabase(urls.app)
+    try:
+        await _bind_organization(urls.owner, "https://identity.example.test", org)
+        async with database.scope(org, readonly=False) as scope:
+            pool = await scope.links.reserve(
+                org,
+                "Subscription retention",
+                tuple(PublicCode.generate() for _ in range(4)),
+            )
+            links = (await scope.links.list(org, 1, 20, pool.id)).items
+            emails = (
+                "delivered@example.test",
+                "recent-dead@example.test",
+                "expired-dead@example.test",
+                "waiting@example.test",
+            )
+            for link, email in zip(links, emails, strict=True):
+                await scope.links.subscribe(link.id, NormalizedEmail(email))
+            for link in links[:-1]:
+                await scope.links.update(
+                    org,
+                    link.id,
+                    LinkPatch(frozenset({"destination_url"}), "https://example.com/ready"),
+                )
+                await scope.links.ready_subscriptions(org, link.id)
+
+        async with PostgresConnectionContext.open(urls.owner) as connection:
+            await connection.execute(
+                "UPDATE links.subscriptions SET created_at=now()-interval '400 days' "
+                "WHERE organization_id=%s",
+                (org.uuid,),
+            )
+            await connection.execute(
+                "UPDATE platform.activation_emails j "
+                "SET attempts=5,created_at=now()-interval '400 days', "
+                "sent_at=CASE WHEN s.email='delivered@example.test' THEN now() END, "
+                "next_attempt_at=CASE "
+                "WHEN s.email='recent-dead@example.test' THEN now() "
+                "WHEN s.email='expired-dead@example.test' THEN now()-interval '31 days' "
+                "ELSE j.next_attempt_at END "
+                "FROM links.subscriptions s "
+                "WHERE j.subscription_id=s.id AND s.organization_id=%s",
+                (org.uuid,),
+            )
+            await connection.commit()
+        await PostgresDeliveryQueue(urls.worker).cleanup()
+
+        async with PostgresConnectionContext.open(urls.owner) as connection:
+            emails = await (
+                await connection.execute(
+                    "SELECT email FROM links.subscriptions WHERE organization_id=%s ORDER BY email",
+                    (org.uuid,),
+                )
+            ).fetchall()
+        assert emails == [("delivered@example.test",), ("recent-dead@example.test",)]
+    finally:
+        await database.close()
+        await _cleanup(urls.owner, (org,))

@@ -49,8 +49,6 @@ quality:
         - docs/UPSTREAM.md
         - .codex/specs/link-pools/spec.md
         - .codex/specs/link-pools/decisions.md
-        - .codex/specs/link-pools/tasks.md
-        - .codex/specs/link-pools/drift.md
         - .codex/specs/link-pools/validation.md
         - .codex/specs/link-pools/review.md
       check_external: false

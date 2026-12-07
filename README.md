@@ -1,166 +1,107 @@
 # Plazia Links
 
-Reserve organization-owned short links, share them before a destination exists, and notify subscribers when the owner activates them. Create independent tracking pixels for emails sent by your applications.
+Reserve organization-owned short links, share them before their destinations
+exist and notify subscribers when the owner activates them. Sending
+applications can create independent email tracking pixels.
 
-Requires Python 3.14, uv 0.12.21, PostgreSQL 18, Redis, an Identity OAuth client and the portfolio OpenFGA organization model. Shared Python packages are consumed from the sibling plazia/packages checkout. Review the generated .env.example and supply process-owned secrets and provider bindings; all application selectors start with PLZK_.
+## Development
+
+Requires Python 3.14, uv 0.12.21 and the sibling `plazia/packages` checkout.
+The runtime uses PostgreSQL 18, Redis and an Identity OAuth client with the
+portfolio OpenFGA organization model.
+[Environment example](.env.example) · [Local configuration](docs/DEPLOYMENT.md)
 
 ```sh
-uv tool run --from uv==0.12.21 uv sync --locked
+make bootstrap
 make check
 make test
-make coverage
 make acceptance
 ```
 
-`make` or `make help` shows the grouped target index without requiring uv,
-Python or service configuration. `make <target> help` shows guidance without
-running that target; for example, `make check help CHECK_TOOL=normalizers`.
+`make` lists targets. `make check help CHECK_TOOL=normalizers` describes a
+specific lane. `make check CHECK_TOOL=all` adds generated OpenAPI and broader
+diagnostics. `make test` defaults to the fast suite. Select another with
+`TEST_SUITE`, or filter pytest with `TEST_FLAGS`. `make acceptance` runs a
+fixed suite against disposable PostgreSQL, Redis, OpenFGA, Mailpit and
+Chromium with a signed Identity fixture. `make coverage` writes
+`coverage.crap.json` for the CRAP diagnostic. [Quality lanes](.plazia/quality.yaml)
 
-`make check` defaults to the offline `fast` lane: lint, formatting, types,
-normalizers, environment declarations, Actions and Make-help policy, and Markdown links. Select a shared tool with
-`make check CHECK_TOOL=links CHECK_FLAGS='README.md'`, or use `CHECK_TOOL=all`
-for the broader diagnostics, including freshly generated OpenAPI validation.
-Checks and suites are declared in `.plazia/quality.yaml`. `make test` accepts
-`TEST_SUITE=fast|unit|architecture|integration|acceptance|all` and forwards
-pytest arguments with `TEST_FLAGS='-k pagination'`. Flags apply to direct pytest
-steps; the acceptance harness runs its fixed suite. The integration suite
-requires configured test services; acceptance provisions its own disposable services.
-`make preflight` runs the fast checks and one fast test pass within 285 seconds.
-`make hardening-checks` collects coverage once, then runs the broader diagnostics;
-CRAP is currently deferred from this combined gate. Coverage supports the `fast` suite and writes the ignored
-`coverage.crap.json` report; `CHECK_TOOL=crap` reads that report without running tests.
+Start the API with `uv run --locked uvicorn app.main:app --port 8000 --no-proxy-headers`. Open
+`/login` to reserve links. Share a public URL and use **Activate** to assign its
+destination. The pool menu lets owners rename or delete the pool, or select
+links for deletion. **Select all links** covers every page in the current pool
+or across the organization in **All links**.
 
-The acceptance lane creates isolated local PostgreSQL, Redis, OpenFGA and Mailpit containers, migrates with pinned Flyway, exercises real Chromium and removes its test resources. It uses a local signed OAuth fixture. It does not establish live Identity provisioning or production inbox delivery.
+The UI uses Jinja, HTMX, Tailwind and daisyUI. Run `make frontend` after
+editing templates or styles. The build reuses pinned tools in `.cache/ui` and
+writes the static assets shipped with the application.
+[Asset provenance](app/static/brand/README.md)
 
-Start the API with `uv run uvicorn app.main:app --port 8000`. Open `/login`, reserve 1–100 links and share a public URL. Use Activate to assign a valid HTTP(S) destination and queue an email to subscribers. Run `uv run python -m worker.run` to process one batch locally.
+## Management API
 
-Use the pool navigation pages to reach all reserved pools. Choose a pool to inspect
-its links. The three-dot “Pool actions” menu offers “Rename pool”, “Delete links”
-and “Delete pool”. “Delete links” reveals checkboxes: select individual links or
-“Select all links”, then confirm “Delete selected”. Selecting all covers every
-page in the current pool, or the entire organization in All links. Clear that
-choice to select individual links on the visible page. “Cancel selection” clears the
-selection and hides the controls. “Link actions” offers the same selection mode
-in All links. Deletion also removes subscriptions and queued notifications;
-other pools and unselected links remain.
+Generated `/openapi.json` owns the typed contract. Requests require the
+corresponding scope, an active organization binding and OpenFGA permission.
+The verified token selects the organization. [Identity contract](docs/IDENTITY.md)
 
-The interface uses server-rendered Jinja templates, HTMX, Tailwind CSS and daisyUI.
-Its assets follow the [daisyUI Django installation approach](https://daisyui.com/docs/install/django/):
-the standalone Tailwind executable compiles local daisyUI bundles, without Node.js or npm.
-Run `make frontend` after editing templates or `app/static/css/identity.source.css`.
-The CSS entry point imports `theme.css` for brand tokens, `base.css` for typography
-and shared helpers, and `links.css` for the responsive table. Use daisyUI components
-and Tailwind utilities in templates for ordinary layout; keep custom CSS in these
-focused files rather than overriding every component.
-The build downloads pinned, checksum-verified assets into `.cache/ui`, reuses them on
-subsequent builds, and writes the CSS and HTMX script under `app/static`. These compiled
-files ship with the Python application. The Plazia theme and Links logo follow the
-Company brand book, edition 1.3; see `app/static/brand/README.md` for asset provenance.
-
-| API | Capability |
+| Resource under `/api/v1` | Operations and scopes |
 | --- | --- |
-| POST /api/v1/pools | pools:create |
-| GET /api/v1/pools | pools:read |
-| GET /api/v1/pools/{pool_id} | pools:read |
-| GET /api/v1/statistics | statistics:read |
-| PATCH /api/v1/pools/{pool_id} | pools:update |
-| DELETE /api/v1/pools/{pool_id} | pools:delete |
-| GET /api/v1/links?pool_id=lpl_… | links:read |
-| POST /api/v1/links | links:create |
-| GET /api/v1/links/{link_id} | links:read |
-| PATCH /api/v1/links/{link_id} | links:update |
-| DELETE /api/v1/links/{link_id} | links:delete |
-| DELETE /api/v1/links?ids=lnk_…&ids=lnk_… | links:delete |
-| DELETE /api/v1/links?all=true[&pool_id=lpl_…] | links:delete |
-| POST /api/v1/pixels | pixels:create |
-| GET /api/v1/pixels | pixels:read |
-| GET /api/v1/pixels/{pixel_id} | pixels:read |
-| DELETE /api/v1/pixels/{pixel_id} | pixels:delete |
+| `/pools`, `/pools/{pool_id}` | GET `pools:read`, POST `pools:create`, PATCH `pools:update`, DELETE `pools:delete` |
+| `/links`, `/links/{link_id}` | GET `links:read`, POST `links:create`, PATCH `links:update`, DELETE `links:delete` |
+| `/pixels`, `/pixels/{pixel_id}` | GET `pixels:read`, POST `pixels:create`, DELETE `pixels:delete` |
+| `/statistics` | GET `statistics:read` |
 
-Each management request also requires OpenFGA organization authority and an active local binding. Pool ownership comes exclusively from the verified org claim. Pool creation returns its id, name and size; its Location header identifies the canonical pool read. List its links with the pool_id filter. PATCH destination_url activates a reserved link. POST /{code}/subscriptions accepts a form email. Disabled links return 410, unknown links 404, reserved links a waiting page, and active links 307.
+Every protected write takes an `Idempotency-Key` of 1–128 ASCII letters,
+digits or `-_.:`. Retry with the same key and payload to get the original
+result with `Idempotency-Replayed: true`. Changed payloads return 409.
+Collections take `limit` (1–100) and an opaque `token`. Follow their HAL
+`self`, `first` and `next` links. Concurrent writes can move page contents.
 
-Pool PATCH accepts only `{"name": "Upcoming launch"}`; `null` clears the name.
-Bulk DELETE accepts either 1–100 distinct `ids` query values or `all=true`, with
-an optional `pool_id` restriction. All selects matching links across every page
-when the command executes, including standalone links in the organization view;
-the pools remain. Combining IDs with all or omitting both is rejected. Any
-missing, foreign or mismatched explicit link or pool produces 404 without
-deleting other links. Successful deletion returns 204. Invalid
-selections return 422; changed idempotency payloads return 409. Generated
-`/openapi.json` is the authoritative typed request/response contract.
+POST `/api/v1/pools` with `{"size":12,"name":"Upcoming launch"}` reserves 12
+links and returns the pool ID and canonical `Location`. GET
+`/api/v1/links?pool_id=<pool_id>` lists its links. PATCH a link with
+`{"destination_url":"https://example.com/launch"}` to activate it and enqueue
+prior subscriptions. PATCH a pool with `{"name":null}` to clear its name.
 
-Every protected POST, PATCH and DELETE requires an `Idempotency-Key` of 1–128 ASCII letters, digits or `-_.:`. Retry the same operation with the same key and payload to receive its original result, with `Idempotency-Replayed: true`. A changed payload conflicts with 409. Receipts, state, audit and activation jobs commit together; failed commands leave no receipt. Authority and the active organization binding are checked again on replay. Browser forms carry their own hidden keys.
+DELETE `/api/v1/links` accepts 1–100 distinct `ids` query values or
+`all=true`, with an optional `pool_id` restriction. A bad selection returns
+422. Missing or foreign explicit IDs and pool mismatches return 404 without
+partial deletion. Success returns 204. Bulk link deletion keeps the pools.
 
-Collections accept `limit` (1–100), an opaque `token` and the optional link `pool_id` filter. Follow their shared HAL `self`, `first` and `next` links. Tokens bind the caller, organization, issuer, filter and limit. Navigation uses bounded offsets; concurrent inserts/deletes can move page contents. The OAuth resource audience is the canonical HTTPS `/api/v1` base.
+## Public links and statistics
 
-Management GETs for links and pools include a `statistics` object. The new
-`GET /api/v1/statistics` returns the organization's aggregate across all retained
-links and all pages. Each object contains `redirects`, `waiting_views`, `subscribers`, nullable
-`last_visited_at`, `tracked_from` and `as_of` (UTC timestamps). Pool totals cover
-all its links; per-link totals appear on each listed or individually read link.
-`subscribers` counts current retained subscriptions, including delivered subscribers
-until the existing retention cleanup removes them. The dashboard presents these
-figures in the Statistics menu.
-Mutation and idempotency replay
-responses keep their original representation without statistics.
+An active `/{code}` redirects with 307. A reserved link serves the waiting page
+and accepts a form email at `POST /{code}/subscriptions`. Disabled links return
+410 and unknown valid codes return 404. Generated codes have 8, 20 or 32
+characters. Lookup preserves case and rejects surrounding whitespace.
 
-These are successful public GET request counts: repeated and automated
-requests count, while HEAD, missing/disabled links, subscription POSTs and
-management reads do not. Redirects do not prove that the destination loaded.
-Collection starts with Flyway V3; earlier traffic is unknown. Capture gets a
-250 ms attempt and fails open, so counts may be incomplete. This statistics
-model retains no IP address, user agent, referrer, visitor identifier or individual
-visit record. Subscriber counts expose no recipient identities.
-Deleting a link or pool deletes its aggregates and reduces the retained totals.
-Unavailable statistics return 503 with `statistics_unavailable`, rather than
-inventing zeros. Statistics reads require the same organization authority and
-`statistics:read` scope; no caller-supplied tenant is accepted.
+Management reads project redirects, waiting views, retained subscribers and
+UTC timestamps per link, pool or organization. Public GET requests are counted
+with a 250 ms budget. Repeats and bots count. Capture failures can leave gaps.
+Links stores aggregate counts without visitor identifiers. Deletion removes the
+associated statistics and subscriptions. An unavailable statistics read returns
+503 with `statistics_unavailable`.
 
-Email pixels have their own lifecycle under `/api/v1/pixels`. POST accepts an
-optional `reference` of up to 200 characters and requires `Idempotency-Key`.
-Create one per delivery and keep its canonical `lpx_` ID associated with the
-message in the sending application. Use an opaque delivery reference instead of
-a recipient address. Creation returns `id`, `reference`, `image_url` and
-`created_at`; it replays the original result without changing statistics.
-GET collection/item reads add `statistics.requests`, `first_requested_at`,
-`last_requested_at` and `as_of`. Timestamps are UTC and request times are null
-before any capture. Collection reads use the same `limit`, opaque `token` and
-HAL navigation as links. DELETE requires a key and removes the pixel and its
-aggregate; the public URL then returns 404. Authority uses the existing
-`pixels:read/create/delete` capabilities and verified organization binding.
+## Email pixels
 
-Embed the returned URL in the HTML part of an email:
+POST `/api/v1/pixels` with an optional `reference` of up to 200 characters.
+Use an opaque delivery reference and keep the returned `lpx_` ID with the
+message. Embed the returned `image_url` in the email's HTML part.
 
 ```html
 <img src="https://links.liberalia.net/pixels/PUBLIC_CODE.gif" width="1" height="1" alt="">
 ```
 
-The public image route is a delivery surface alongside short URLs, outside the
-versioned management API. It serves a transparent GIF with `no-store`, without
-redirecting or setting cookies. HEAD resolves the image but does not count.
-Capture is atomic and best effort, with a 250 ms budget; recording failures
-preserve image delivery. Request counts include repeated or automated fetches.
-Image fetching does not establish a human read: clients may prefetch or block
-images, and forwarded emails keep their original pixel. Links stores no visitor
-IP, user agent or recipient address in pixel data. Open the Pixels dashboard,
-create a pixel, expand **Embed code** and choose **Copy embed code**. Its card
-shows counts/timestamps without loading the image itself. The three-dot menu
-deletes a pixel after confirmation. Activation notifications continue to use
-their existing email flow.
+The route serves a transparent GIF with `Cache-Control: no-store`. HEAD and
+malformed codes do not count. Read the total requests and first/last request
+times through the API or the Pixels dashboard. In the dashboard, expand
+**Embed code** to copy the snippet. An image fetch records a request. Human
+readership is outside that measurement.
 
-This is a fresh-schema cutover from inherited storage; verified Flyway versions
-upgrade through forward migrations. Removed inherited marketing/authentication/workspace routes have no compatibility mode. See [architecture](docs/ARCHITECTURE.md), [configuration and deployment](docs/DEPLOYMENT.md), [Identity contract](docs/IDENTITY.md), [implementation packet](.codex/specs/link-pools/spec.md), and [validation evidence](.codex/specs/link-pools/validation.md).
+## Release and operations
 
-Configuration and releases use shared Plazia tooling. Shared activation remains pending Identity deployment and worker qualification; see
-[deployment ownership and admission](docs/DEPLOYMENT.md). Owner commands require
-`PLZK_SCHEMA_DATABASE_URL`; worker SMTP settings use `PLZK_WORKER_`.
-
-## Continuous integration
-
-GitHub remains primary and `origin`. Ordinary CI is defined once in
-`.github/workflows`, runs on Gitea after synchronized GitHub branch changes and
-returns its result to the exact GitHub commit. Ordinary jobs are skipped on
-GitHub. Source sync, credential activation, status reporting and recovery are
-owned by [plazia-metal](https://git.home.arpa/salyvinagre/plazia-metal/src/branch/main/gitea-sync).
-Publication, signing and deployment retain their existing gates. Native Make
-commands remain available for local verification.
+[Deployment and scheduled jobs](docs/DEPLOYMENT.md) covers schema upgrades,
+trust bindings and SMTP. [Architecture](docs/ARCHITECTURE.md) covers CQRS and
+storage. [Requirements](.codex/specs/link-pools/spec.md) and
+[validation](.codex/specs/link-pools/validation.md) record acceptance scope.
+Routine CI runs on Gitea and reports back to the exact GitHub commit.
+[CI owner](https://git.home.arpa/salyvinagre/plazia-metal/src/branch/main/gitea-sync)

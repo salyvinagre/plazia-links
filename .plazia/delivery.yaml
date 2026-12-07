@@ -253,6 +253,13 @@ delivery:
               path: /health
               status: 200
     environments:
+      id-8:
+        destinations:
+          local:
+            enabled: true
+            stack:
+              env:
+                PLZK_IDENTITY_ISSUER: https://${PLZK_IDENTITY_DOMAIN:-}
       production:
         policy: production
     policies:

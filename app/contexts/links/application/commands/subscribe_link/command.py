@@ -9,9 +9,8 @@ from app.contexts.links.domain.link import PublicCode
 
 @dataclass(frozen=True, slots=True)
 class SubscribeLinkCommand:
-    short_code: str
+    short_code: Annotated[str, PublicCode()]
     email: Annotated[NormalizedEmail, TextValueField(NormalizedEmail)]
 
     def __post_init__(self) -> None:
         AnnotatedFields.normalize(self)
-        object.__setattr__(self, "short_code", PublicCode(self.short_code).value)

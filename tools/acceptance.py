@@ -188,7 +188,7 @@ def run():
                 "PLZK_FLYWAY_USER_TOML_FILE": str(fresh),
             },
         )
-        print("Fresh V5 installation and admission verified.", flush=True)
+        print("Fresh schema installation and admission verified.", flush=True)
         # Exercise admission of a real, populated V1 target through the same
         # pinned Flyway invocation as the normal guarded migration.
         subprocess.run(
@@ -267,9 +267,7 @@ def run():
             connection.execute(
                 "DELETE FROM access.organizations WHERE organization_id=%s", (organization.uuid,)
             )
-        print(
-            "Populated V1 → V4 → V5 upgrade preserves statistics and deletion chains.", flush=True
-        )
+        print("Populated upgrade preserves statistics and deletion chains.", flush=True)
         fga = f"http://127.0.0.1:{port(NAME + '-openfga', 8080)}"
         wait_http(fga + "/healthz")
         store = httpx2.post(fga + "/stores", json={"name": NAME})
@@ -315,7 +313,7 @@ def run():
     finally:
         credentials.cleanup()
         for name in reversed(owned):
-            command(ENGINE, "rm", "-f", name)
+            command(ENGINE, "rm", "-f", "--volumes", name)
         command(ENGINE, "network", "rm", NAME)
         residue = command(
             ENGINE, "ps", "-a", "--filter", "label=" + LABEL, "--format", "{{.Names}}"

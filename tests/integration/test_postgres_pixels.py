@@ -8,11 +8,11 @@ from psycopg.errors import InsufficientPrivilege, ReadOnlySqlTransaction
 from shared_identity import OrganizationId
 
 from app.contexts.links.contracts import (
-    PixelCode,
     PixelConflictError,
     PixelDraft,
     PixelNotFoundError,
 )
+from app.contexts.links.domain.pixel import PixelCode
 from app.platform.database import PostgresDatabase
 from tests.integration.test_postgres_links import postgres_urls as postgres_urls
 

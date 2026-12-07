@@ -2,6 +2,7 @@
 
 import asyncio
 from argparse import ArgumentParser
+from time import monotonic
 
 from shared_notifications.email_smtp import SmtpEmailTransport, SmtpEmailTransportConfiguration
 
@@ -46,21 +47,26 @@ class WorkerRuntime:
         )
 
     async def run(self, *, cleanup: bool = False) -> None:
+        budget = 90.0
+        deadline = monotonic() + budget
         try:
-            async with asyncio.timeout(90):
-                if cleanup:
+            if cleanup:
+                async with asyncio.timeout(budget):
                     await self._queue.cleanup()
-                    return
-                try:
+                return
+            try:
+                async with asyncio.timeout(max(0.0, deadline - monotonic())):
                     await self._queue.sample(self._telemetry)
-                except Exception as error:
-                    get_logger(__name__).warning(
-                        "Activation queue sample failed",
-                        extra={"error_type": type(error).__name__},
-                    )
-                for _ in range(16):
-                    if not await self._workflow.run_once():
-                        break
+            except Exception as error:
+                get_logger(__name__).warning(
+                    "Activation queue sample failed",
+                    extra={"error_type": type(error).__name__},
+                )
+            # SMTP runs in a thread; cancelling a claimed attempt can release its row lock
+            # while the thread still sends. Stop admitting work at the deadline instead.
+            for _ in range(16):
+                if monotonic() >= deadline or not await self._workflow.run_once():
+                    break
         finally:
             try:
                 self._telemetry.force_flush()

@@ -13,7 +13,6 @@ from shared_kernel.contacts import NormalizedEmail
 from app.contexts.links.contracts import (
     VISIT_FAILURE,
     Destination,
-    PixelCode,
     RecordPixelRequestCommand,
     RecordVisitCommand,
     ResolveLinkQuery,
@@ -65,7 +64,7 @@ async def resolve(short_code: str, request: Request) -> Response:
     if not link.is_active:
         raise HTTPException(410, "link_disabled")
     if link.destination_url is not None:
-        Destination(link.destination_url)
+        Destination().normalize(link.destination_url, "destination_url")
     response = (
         templates.TemplateResponse(
             request,
@@ -92,10 +91,10 @@ async def pixel(code: str, request: Request) -> Response:
     """Deliver an image without visitor identifiers; HEAD never records a fetch."""
     public_host(request)
     try:
-        PixelCode(code)
+        query = ResolvePixelQuery(code)
     except ValueError as error:
         raise HTTPException(404, "pixel_not_found") from error
-    id = await queries(request).ask(ResolvePixelQuery(code), context=request_context(request))
+    id = await queries(request).ask(query, context=request_context(request))
     response = Response(
         PublicResponses.PIXEL if request.method == "GET" else b"",
         media_type="image/gif",

@@ -11,9 +11,8 @@ from app.kernel.ids import LinkId
 @dataclass(frozen=True, slots=True)
 class RecordVisitCommand:
     link_id: Annotated[LinkId, CanonicalIdField(LinkId)]
-    code: str
+    code: Annotated[str, PublicCode()]
     outcome: Annotated[VisitOutcome, ClosedText(("redirect", "waiting"))]
 
     def __post_init__(self) -> None:
         AnnotatedFields.normalize(self)
-        object.__setattr__(self, "code", PublicCode(self.code).value)

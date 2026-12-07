@@ -10,7 +10,7 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from tests.identity_support import ORG_A, LinksIssuer
+from tests.identity_support import ORG_A, LinksIssuer, bearer
 
 pytestmark = [
     pytest.mark.slow,
@@ -220,6 +220,34 @@ def test_reserve_subscribe_activate_and_delivery(live_application):
     expect(page.get_by_role("heading", name="Signed out of Plazia Links")).to_be_visible()
     visitor_context.close()
     context.close()
+
+
+def test_oauth_application_requires_the_links_operator_grant(live_application):
+    base, issuer, _ = live_application
+    subject = "app_0199a112345670008000000000000004"
+    headers = bearer(issuer, sub=subject, scope="links:read")
+    links = base + "/api/v1/links"
+    assert httpx2.get(links, headers=headers).status_code == 403
+
+    fga = os.environ["PLZK_OPENFGA_URL"]
+    store = os.environ["PLZK_OPENFGA_STORE_ID"]
+    model = os.environ["PLZK_OPENFGA_MODEL_ID"]
+    endpoint = f"{fga}/stores/{store}/write"
+    grant = {
+        "user": f"application:{subject}",
+        "relation": "links_operator",
+        "object": f"organization:{ORG_A}",
+    }
+    httpx2.post(
+        endpoint, json={"writes": {"tuple_keys": [grant]}, "authorization_model_id": model}
+    ).raise_for_status()
+    try:
+        assert httpx2.get(links, headers=headers).status_code == 200
+    finally:
+        httpx2.post(
+            endpoint, json={"deletes": {"tuple_keys": [grant]}, "authorization_model_id": model}
+        ).raise_for_status()
+    assert httpx2.get(links, headers=headers).status_code == 403
 
 
 @pytest.mark.parametrize("width", [1280, 390])
@@ -569,7 +597,7 @@ def test_pixel_create_embed_capture_and_revoke(live_application):
     import psycopg
     from shared_identity import OrganizationId
 
-    from app.contexts.links.contracts import PixelCode
+    from app.contexts.links.domain.pixel import PixelCode
 
     codes = [PixelCode.generate() for _ in range(20)]
     with psycopg.connect(os.environ["POSTGRES_OWNER_TEST_URL"]) as connection:

@@ -1,20 +1,12 @@
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal
 
-from pydantic import (
-    AfterValidator,
-    AwareDatetime,
-    EmailStr,
-    Field,
-    field_validator,
-    model_validator,
-)
+from pydantic import AfterValidator, AwareDatetime, EmailStr, Field
 from shared_http import PageTokenBinding, PageTokenCodec, PageTokenError
 from shared_http.fastapi import ApiRequest, ApiResponse
 
 from app.contexts.access.contracts import Principal
 from app.contexts.links.contracts import (
     DeleteLinksCommand,
-    Destination,
     Entropy,
     LinkDraft,
     LinkDto,
@@ -22,7 +14,6 @@ from app.contexts.links.contracts import (
     LinkReadDto,
     PoolDto,
     PoolReadDto,
-    PublicCode,
     StatisticsDto,
     Visibility,
 )
@@ -62,24 +53,6 @@ class CreateLinkRequest(ApiRequest):
         None, description="Management visibility; private client policy is authoritative."
     )
 
-    @model_validator(mode="after")
-    def generated(self) -> Self:
-        if self.short_code and (
-            self.entropy is not None or self.visibility is Visibility.client_private
-        ):
-            raise ValueError("Custom short_code and generated entropy are mutually exclusive")
-        return self
-
-    @field_validator("destination_url")
-    @classmethod
-    def destination(cls, value: str) -> str:
-        return Destination(value).value
-
-    @field_validator("short_code")
-    @classmethod
-    def code(cls, value: str | None) -> str | None:
-        return PublicCode(value).value if value is not None else None
-
     def draft(self) -> LinkDraft:
         return LinkDraft(
             self.destination_url,
@@ -100,17 +73,6 @@ class UpdateLinkRequest(ApiRequest):
     title: str | None = Field(None, max_length=200, description="Optional display title.")
     notes: str | None = Field(None, max_length=4000, description="Optional owner notes.")
     is_active: bool | None = Field(None, strict=True, description="Enable or disable the link.")
-
-    @model_validator(mode="after")
-    def supplied(self) -> Self:
-        if not self.model_fields_set:
-            raise ValueError("At least one field is required")
-        for field in ("destination_url", "is_active"):
-            if field in self.model_fields_set and getattr(self, field) is None:
-                raise ValueError(f"{field} cannot be null")
-        if self.destination_url is not None:
-            Destination(self.destination_url)
-        return self
 
     def patch(self) -> LinkPatch:
         return LinkPatch(

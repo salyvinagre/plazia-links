@@ -28,18 +28,21 @@ def test_ci_private_checkouts_require_an_explicit_credential(job, credential):
     import subprocess
 
     steps = yaml.safe_load((ROOT / ".github/workflows/check.yml").read_text())["jobs"][job]["steps"]
-    guard = next(step for step in steps if "PLZK_SHARED_SOURCE_TOKEN" in step.get("env", {}))
+    guard = next(
+        step for step in steps if step.get("name") == "Require the private source credential"
+    )
     result = subprocess.run(
         ["/bin/sh", "-eu", "-c", guard["run"]],
-        env={"PLZK_SHARED_SOURCE_TOKEN": credential},
+        env={"PLAZIA_GIT_TOKEN": credential},
         capture_output=True,
         text=True,
         check=False,
     )
     assert result.returncode == (0 if credential else 1)
     assert not credential or credential not in result.stdout + result.stderr
-    private = [step for step in steps if step.get("with", {}).get("repository")]
-    assert {step["with"]["repository"] for step in private} == {
+    private = [step for step in steps if step.get("uses", "").startswith("actions/checkout@")]
+    assert {step["with"].get("repository", "salyvinagre/plazia-links") for step in private} == {
+        "salyvinagre/plazia-links",
         "salyvinagre/plazia",
         "salyvinagre/plazia-identity",
     }
@@ -241,9 +244,7 @@ def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
     assert {scope.ref for scope in grant.scopes} == {scope.ref for scope in api.scopes}
     provider = resolve_environment_provider(ROOT, selected, {})
     assert set(provider.generated_key_names) == {output.key for output in document.outputs}
-    assert "PLZK_SHARED_SOURCE_TOKEN" not in {
-        variable.name for variable in provider.registry.variables
-    }
+    assert "PLAZIA_GIT_TOKEN" not in {variable.name for variable in provider.registry.variables}
     generated = resolve_hook_selectors(
         repo_root=ROOT, selection=selected, generated=True, unit="runtime"
     )

@@ -1,80 +1,58 @@
 # Identity and organization authority
-Configure PLZK_IDENTITY_ISSUER, _AUDIENCE, _CLIENT_ID, _CLIENT_SECRET (or _CLIENT_SECRET_FILE), _PUBLIC_BASE_URL and optionally _SESSION_TTL. Issuer and public base are HTTPS origins. HTTP loopback is allowed only outside production with PLZK_IDENTITY_ALLOW_INSECURE_LOOPBACK=true. Resource audience is the canonical HTTPS /api/v1 base, distinct from the browser client ID. Local acceptance uses an explicitly synthetic HTTPS audience with a loopback transport origin.
 
-Register a confidential authorization-code client with callback {public_base}/auth/callback and scopes openid links:read links:create links:update links:delete pools:read pools:create pools:update pools:delete pixels:read pixels:create pixels:delete statistics:read. Browser sessions are opaque handles stored in Redis; access/id tokens never reach browser storage. PKCE, browser-bound one-use state, nonce, ID/access subject match and optional at_hash are verified.
+Links verifies signed access tokens for its canonical HTTPS `<origin>/api/v1`
+audience. The verified issuer and `org` claim select the local organization
+binding. Every protected operation also requires its OAuth scope and the
+corresponding OpenFGA permission. Links maps reads to `can_read_links` and
+mutations to `can_manage_links` through the shared action registry.
 
-API credentials follow Identity's signed RS256 RFC9068 profile: typ at+jwt, matching iss/aud, canonical org UUIDv7, sub, client_id, scope, exp/iat and jti. Tokens with cnf.jkt must use DPoP and provide a valid proof for the configured public origin/path and HTTP method. Proof replay uses atomic Redis NX. Cookies never authorize the API. The protocol owner is `plazia_authlib.authn`: its OAuth client supplies the resource during the PKCE exchange, and its JWT reader validates access and ID token profiles. Links maps verified claims to its canonical principals, pins the credential destination, and owns browser sessions and the Redis replay store.
+## Browser and API clients
 
-The portfolio OpenFGA organization model checks `can_read_links` and `can_manage_links`. People use canonical `usr_` IDs and inherit Links permissions from their organization role. OAuth workloads use canonical `app_` IDs and need an explicit `links_operator` grant for that organization. Token capabilities constrain each action independently. Checks use the configured immutable model ID and higher consistency, fail closed on invalid/unavailable decisions, and precede database reads. Links never writes membership tuples.
+The browser uses authorization code with PKCE and nonce, a server-side Redis
+session and CSRF-protected forms. Native development configures
+`PLZK_IDENTITY_ISSUER`, `PLZK_IDENTITY_AUDIENCE`, `PLZK_IDENTITY_CLIENT_ID`,
+`PLZK_IDENTITY_CLIENT_SECRET` (or `_FILE`) and `PLZK_IDENTITY_PUBLIC_BASE_URL`.
+`PLZK_IDENTITY_SESSION_TTL` defaults to 900 seconds. HTTP loopback requires
+`PLZK_IDENTITY_ALLOW_INSECURE_LOOPBACK=true` outside production.
 
-The API also checks an active local issuer+org binding. The operator binds the canonical organization directly; no local user, workspace, role or synthetic tenant is created at login. Existing management sessions lose access when authority or binding is revoked.
+API callers use `Authorization: Bearer <token>`. For a bound token, use
+`Authorization: DPoP <token>` and the `DPoP` proof header. The proof covers
+the HTTP method, public origin and path, and token hash. Links uses Redis to
+reject reused proof IDs for the signing key.
+The audience identifies the API resource. The browser client ID identifies
+the application registered to perform the OAuth exchange.
 
-For a machine token issued by another Identity business, configure its exact HTTPS
-issuer in `[identity].machine_issuers` in the mounted TOML (at most 16). The
-browser issuer and login endpoints stay unchanged. Additional issuers admit only
-access tokens with canonical OAuth application subjects for the Links audience.
-The verified `iss` remains part of the organization binding and private-pool
-ownership. Bind the organization and require private links for the
-client with the existing owner command using
-`bind-organization <org> --issuer <machine-issuer> --name <name> --private-client <client>`;
-`disable-organization <org> --issuer <machine-issuer>` revokes that binding. The
-issuer must be configured, and the owner credential remains required. Printer
-uses `pools:create`, `links:read`, `links:update` and `links:delete` on this audience.
-Project the workload as `application:<app-id>` with `links_operator` on its exact
-`organization:<org-id>` in the admitted model.
+OAuth workloads need a canonical `app_` subject, the resource scopes, a
+verified organization and the `links_operator` relation from
+`application:<app-id>` to `organization:<org-id>` in the admitted model.
+The OpenFGA owner writes that tuple. Printer uses `pools:create`, `links:read`,
+`links:update` and `links:delete` on the Links audience.
+Set extra trusted issuer origins in `[identity].machine_issuers` or
+`PLZK_IDENTITY_MACHINE_ISSUERS` (a JSON array of up to 16 origins). Only OAuth
+application subjects can use those issuers.
 
-`private_clients` records clients required to use high-entropy `client_private`
-links. It is a privacy policy, not an authorization allowlist. Private ownership
-is the verified issuer, organization and client ID; a machine subject does not
-replace that ownership key. Scopes, active binding and OpenFGA checks still apply
-to first execution and replay. The previous configuration/CLI/visibility names
-have no aliases. See the [V7 cutover](DEPLOYMENT.md) before upgrading.
-
-The shared action registry maps `links.read` to `can_read_links`. Create, update and delete use `can_manage_links`. Links uses the shared OpenFGA adapter with its own audit source and applies its token capability and active-binding guards.
-
+The owner may configure `private_clients` through `--private-client`. Listed
+clients must create high-entropy `client_private` resources. Private access
+requires the same verified issuer, organization and client ID at execution
+and on replay. See the [V7 cutover](DEPLOYMENT.md#schema-and-v7-cutover).
 
 ## Deployment ownership
 
-Use the existing Plazia Identity business for the first Links deployment, with
-its own Links API resource and confidential browser client. The
-[consumer document](../.plazia/identity-resources/links.json) declares callback,
-logout and login paths relative to the retained public origin, API scopes for
-links, pools and pixels, and the browser client's grants. Identity's existing
-`identity-session` and `identity-resources` hooks reconcile it before the
-`runtime` unit starts. The session selects business `Plazia` and environment
-`Default` within the selected Identity deployment; `PLZK_IDENTITY_OWNER_EMAIL`
-must identify that business's owner. Links introduces no Identity provisioning
-implementation, organization or membership tuples.
+The provider's `identity-session` and `identity-resources` hooks enroll the
+browser client and API resource in the existing Plazia business and its Default
+environment. `PLZK_IDENTITY_OWNER_EMAIL` selects that business owner. Identity
+owns callback and grant reconciliation and returns generated bindings. The
+management bearer stays inside the release hook chain. [Consumer document](../.plazia/identity-resources/links.json)
 
-The declared Identity dependency has `lifecycle: false`: it consumes an
-already-ready provider and its OpenFGA outputs. Issuer, API audience, client ID and secret
-are generated by the resource hook and retained through shared private output
-storage. Do not supply these generated selectors as release operator overrides.
-The client-secret output uses `rotate_once` recovery if a retained secret is
-missing; an existing retained secret is reused. The management bearer is
-transient between hooks and is never mounted into the API or worker.
-The API audience remains distinct from the browser client ID. Sharing the
-provider business does not merge organization-owned pools or bypass membership
-checks. A separate business becomes an explicit ownership decision when Links
-needs its own operators, billing or security policy.
+The dependency consumes an already-ready Identity provider and its OpenFGA
+endpoint and store. Apply the compatible authorization model through its
+publisher, then give Links the immutable model ID. Bind each authorized
+organization using the owner CLI and the owner database credential.
+[Release configuration](DEPLOYMENT.md)
 
-Bind an authorized Identity organization with the owner CLI after installation:
-`PLZK_SCHEMA_DATABASE_URL` is the owner credential; `PLZK_DATABASE_URL` is always
-the API credential. Native development may supply explicit Identity bindings
-without running the release hooks. Root selects the shared release for the
-isolated `id-5` preview. Its scope includes the declared Identity issuer,
-the session provider's restricted Redis credential and preview Mailpit.
-Provider enrollment and production acceptance have separate evidence gates.
+## Testing
 
-## Local testing
-
-`tests/fixtures/identity.toml` declares the synthetic user and confidential
-browser client. `plazia_authlib.testing.LocalIssuer` serves discovery, JWKS,
-PKCE, and token exchange through the same signed-token authority used by direct
-fixtures and Compliance's client-credentials tests. Links retains its content
-fixture, settings, Redis state-store tests, and authorization graph locally.
-
-`make test TEST_SUITE=fast` exercises the product authentication boundary.
-`make acceptance` adds disposable PostgreSQL, Redis, OpenFGA, Mailpit, and
-browser proof. These use fixture Identity tokens; actual Identity enrollment
-and deployed acceptance remain separate evidence.
+`make test` exercises the signed local issuer, application grants, local
+binding and replay. `make acceptance` adds disposable OpenFGA, PostgreSQL,
+Redis, Mailpit and Chromium. Deployed enrollment and workload grants require
+evidence from the intended environment. [Validation](../.codex/specs/link-pools/validation.md)

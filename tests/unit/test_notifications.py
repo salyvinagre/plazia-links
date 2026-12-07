@@ -154,3 +154,42 @@ async def test_job_runs_a_bounded_batch_or_retention(monkeypatch, cleanup):
     await runtime.run(cleanup=cleanup)
     assert workflow.run_once.await_count == (0 if cleanup else 16)
     assert queue.cleanup.await_count == int(cleanup)
+
+
+async def test_job_finishes_inflight_attempt_without_claiming_after_deadline(monkeypatch):
+    import worker.run as worker
+
+    clock = [0.0]
+    started = asyncio.Event()
+    settled = asyncio.Event()
+    attempts = 0
+
+    async def run_once():
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            started.set()
+            clock[0] = 90.0
+            await settled.wait()
+        return True
+
+    monkeypatch.setattr(worker, "monotonic", lambda: clock[0], raising=False)
+    monkeypatch.setattr(worker, "SchemaAuthority", Mock())
+    monkeypatch.setattr(worker, "build_telemetry", Mock())
+    queue = AsyncMock()
+    workflow = AsyncMock()
+    workflow.run_once.side_effect = run_once
+    monkeypatch.setattr(worker, "PostgresDeliveryQueue", lambda *args: queue)
+    monkeypatch.setattr(worker, "ActivationEmailsWorkflow", lambda *args: workflow)
+    runtime = WorkerRuntime(
+        worker.WorkerSettings(database_url="postgresql://worker"),
+        worker.PublicSettings(public_base_url="https://links.example"),
+    )
+
+    job = asyncio.create_task(runtime.run())
+    await started.wait()
+    assert not job.done()
+    settled.set()
+    await job
+
+    assert attempts == 1

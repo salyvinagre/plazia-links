@@ -305,10 +305,10 @@ def test_domain_validation_rejects_private_ambiguous_and_reserved_inputs():
         "http://[::1]",
     ):
         with pytest.raises(ValueError):
-            Destination(url)
+            Destination().normalize(url, "destination_url")
     for code in ("login", "a" * 33, "a b"):
         with pytest.raises(ValueError):
-            PublicCode(code)
+            PublicCode().normalize(code, "short_code")
     with pytest.raises(ValueError):
         LinkDraft(None)
     with pytest.raises(ValueError):

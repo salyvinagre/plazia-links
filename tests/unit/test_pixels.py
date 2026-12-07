@@ -6,7 +6,8 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app.contexts.links.contracts import PixelCode, PixelDraft
+from app.contexts.links.contracts import PixelDraft
+from app.contexts.links.domain.pixel import PixelCode
 from tests.identity_support import ORG_A, ORG_B, bearer
 
 
@@ -172,6 +173,9 @@ async def test_contract_validation_host_and_replay_revocation(identity_client, i
     assert (
         await identity_client.get(created["image_url"], headers={"Host": "other.example"})
     ).status_code == 404
+    padded = created["image_url"].replace("/pixels/", "/pixels/%20")
+    assert (await identity_client.get(padded)).status_code == 404
+    assert (await identity_client.head(padded)).status_code == 404
     assert (await identity_client.get("/pixels/" + "a" * 32 + ".gif")).status_code == 404
     from dataclasses import replace
 
@@ -191,7 +195,7 @@ def test_normalized_domain_inputs_and_openapi(application):
     with pytest.raises(ValueError):
         PixelDraft("x" * 201)
     with pytest.raises(ValueError):
-        PixelCode("short")
+        PixelCode().normalize("short", "code")
     document = application.openapi()
     for path in ("/api/v1/pixels", "/api/v1/pixels/{pixel_id}"):
         assert path in document["paths"]

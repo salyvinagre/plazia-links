@@ -151,16 +151,6 @@ def build_registry() -> EnvRegistry:
                 surface=EnvSurface.OPERATOR,
                 default="plazia-links:local",
             ),
-            EnvVariable(
-                name="PLZK_SHARED_SOURCE_TOKEN",
-                env_class=EnvClass.REQUIRED,
-                purpose="CI credential for the private shared-source checkout.",
-                producer=EnvProducer.SECRETS,
-                consumer=EnvConsumer.RELEASE_ENV,
-                surface=EnvSurface.INTERNAL,
-                category=EnvCategory.DEVOPS,
-                secret=True,
-            ),
         )
     )
 

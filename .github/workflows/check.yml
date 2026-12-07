@@ -13,6 +13,13 @@ jobs:
       run:
         working-directory: plazia-links
     steps:
+    - name: Require the private source credential
+      working-directory: .
+      run: |
+        if [ -z "$PLAZIA_GIT_TOKEN" ]; then
+          echo "::error::Configure PLAZIA_GIT_TOKEN with read access to Links, plazia and plazia-identity."
+          exit 1
+        fi
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         path: plazia-links
@@ -22,21 +29,12 @@ jobs:
     - name: Use read-only Gitea source transport
       shell: bash
       run: |
-        test -n "$PLAZIA_GIT_TOKEN"
         export GIT_CONFIG_GLOBAL="$RUNNER_TEMP/gitea.gitconfig"
         echo "GIT_CONFIG_GLOBAL=$GIT_CONFIG_GLOBAL" >> "$GITHUB_ENV"
         # Defer secret expansion until Git requests a credential.
         # shellcheck disable=SC2016
         git config --global credential.https://git.home.arpa.helper '!f() { printf "%s\n" "username=ci" "password=$PLAZIA_GIT_TOKEN"; }; f'
         git config --global url.https://git.home.arpa/salyvinagre/.insteadOf https://github.com/salyvinagre/
-    - name: Require the private source credential
-      env:
-        PLZK_SHARED_SOURCE_TOKEN: ${{ secrets.PLAZIA_GIT_TOKEN }}
-      run: |
-        if [ -z "$PLZK_SHARED_SOURCE_TOKEN" ]; then
-          echo "::error::Configure PLAZIA_GIT_TOKEN with read access to plazia and plazia-identity."
-          exit 1
-        fi
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: salyvinagre/plazia
@@ -44,7 +42,7 @@ jobs:
         token: ${{ secrets.PLAZIA_GIT_TOKEN }}
         github-server-url: https://git.home.arpa
         persist-credentials: false
-        ref: a2eedc97560d0e9a00ed77fc309840681415d1fc
+        ref: 2518bc7502810441820c0a36104c23a8becf6a8c
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: salyvinagre/plazia-identity
@@ -68,6 +66,13 @@ jobs:
       run:
         working-directory: plazia-links
     steps:
+    - name: Require the private source credential
+      working-directory: .
+      run: |
+        if [ -z "$PLAZIA_GIT_TOKEN" ]; then
+          echo "::error::Configure PLAZIA_GIT_TOKEN with read access to Links, plazia and plazia-identity."
+          exit 1
+        fi
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         path: plazia-links
@@ -77,21 +82,12 @@ jobs:
     - name: Use read-only Gitea source transport
       shell: bash
       run: |
-        test -n "$PLAZIA_GIT_TOKEN"
         export GIT_CONFIG_GLOBAL="$RUNNER_TEMP/gitea.gitconfig"
         echo "GIT_CONFIG_GLOBAL=$GIT_CONFIG_GLOBAL" >> "$GITHUB_ENV"
         # Defer secret expansion until Git requests a credential.
         # shellcheck disable=SC2016
         git config --global credential.https://git.home.arpa.helper '!f() { printf "%s\n" "username=ci" "password=$PLAZIA_GIT_TOKEN"; }; f'
         git config --global url.https://git.home.arpa/salyvinagre/.insteadOf https://github.com/salyvinagre/
-    - name: Require the private source credential
-      env:
-        PLZK_SHARED_SOURCE_TOKEN: ${{ secrets.PLAZIA_GIT_TOKEN }}
-      run: |
-        if [ -z "$PLZK_SHARED_SOURCE_TOKEN" ]; then
-          echo "::error::Configure PLAZIA_GIT_TOKEN with read access to plazia and plazia-identity."
-          exit 1
-        fi
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: salyvinagre/plazia
@@ -99,7 +95,7 @@ jobs:
         token: ${{ secrets.PLAZIA_GIT_TOKEN }}
         github-server-url: https://git.home.arpa
         persist-credentials: false
-        ref: a2eedc97560d0e9a00ed77fc309840681415d1fc
+        ref: 2518bc7502810441820c0a36104c23a8becf6a8c
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: salyvinagre/plazia-identity
