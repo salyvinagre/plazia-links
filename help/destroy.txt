@@ -23,7 +23,7 @@ Use for the selected owner operation.
 
 BOUNDARIES
 Mutates the workload and requests its admitted PostgreSQL claim through the provider.
-Redis, Identity, OpenFGA and SMTP remain external owner bindings.
+Redis, Identity, OpenFGA and Delivery remain external owner bindings.
 
 EVIDENCE
 Shared tooling reports the selected operation and its result.

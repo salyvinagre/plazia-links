@@ -114,11 +114,30 @@ def live_application():
             ).raise_for_status()
 
 
+def _capture_mail(recipient, subject, text, html=None):
+    """The disposable Mailpit fixture stands in for provider execution."""
+    from email.message import EmailMessage
+    from smtplib import SMTP
+
+    message = EmailMessage()
+    message["From"] = "links@example.com"
+    message["To"] = recipient
+    message["Subject"] = subject
+    message.set_content(text)
+    if html is not None:
+        message.add_alternative(html, subtype="html")
+    with SMTP("127.0.0.1", int(os.environ["SMTP_TEST_PORT"]), timeout=5) as client:
+        client.send_message(message)
+
+
 def test_reserve_subscribe_activate_and_delivery(live_application):
     import asyncio
+    from datetime import UTC, datetime
 
     from playwright.sync_api import expect
-    from shared_notifications.email_smtp import SmtpEmailTransport, SmtpEmailTransportConfiguration
+    from shared_delivery.channels import BeneficiaryRequest
+    from shared_delivery.messages import MessageReceiptResponse
+    from shared_identity import BusinessId
 
     from app.contexts.links.adapters.repositories.sql.notifications import PostgresDeliveryQueue
     from app.contexts.links.application.workflows.notifications import ActivationEmailsWorkflow
@@ -159,15 +178,29 @@ def test_reserve_subscribe_activate_and_delivery(live_application):
         httpx2.get(base + "/" + code, follow_redirects=False).headers["location"]
         == "https://example.com/ready"
     )
-    queue = PostgresDeliveryQueue(os.environ["POSTGRES_WORKER_TEST_URL"])
-    smtp = SmtpEmailTransport(
-        configuration=SmtpEmailTransportConfiguration(
-            host="127.0.0.1",
-            port=int(os.environ["SMTP_TEST_PORT"]),
-            from_address="links@example.com",
-        )
+    queue = PostgresDeliveryQueue(
+        os.environ["POSTGRES_WORKER_TEST_URL"],
+        beneficiary=BeneficiaryRequest(business_id=str(BusinessId.new())),
+        sender="links@example.com",
+        origin=base,
     )
-    workflow = ActivationEmailsWorkflow(queue, smtp, base)
+
+    class FixtureDelivery:
+        async def submit_delivery(self, request, *, idempotency_key):
+            assert idempotency_key == request.request_ref
+            await asyncio.to_thread(
+                _capture_mail, request.recipient, request.subject, request.text_body
+            )
+            return MessageReceiptResponse(
+                message_id="fixture-message",
+                request_ref=request.request_ref,
+                created_at=datetime.now(UTC),
+                expires_at=request.expires_at,
+                estimated_arrival_ms=0,
+                retry_after_ms=0,
+            )
+
+    workflow = ActivationEmailsWorkflow(queue, FixtureDelivery())
 
     async def deliver():
         while await workflow.run_once():
@@ -477,30 +510,8 @@ def test_pixel_create_embed_capture_and_revoke(live_application):
     image_url = embed.split('src="', 1)[1].split('"', 1)[0]
     assert image_url.startswith(base + "/pixels/")
     assert 'width="1" height="1" alt=""' in embed
-    # Simulate an external sender using real SMTP, then render its captured HTML.
-    import asyncio
-    from concurrent.futures import ThreadPoolExecutor
-
-    from shared_notifications import SentEmailNotification
-    from shared_notifications.email_smtp import SmtpEmailTransport, SmtpEmailTransportConfiguration
-
-    smtp = SmtpEmailTransport(
-        configuration=SmtpEmailTransportConfiguration(
-            host="127.0.0.1",
-            port=int(os.environ["SMTP_TEST_PORT"]),
-            from_address="sender@example.com",
-        )
-    )
-    notification = SentEmailNotification(
-        recipient="recipient@example.com",
-        subject=reference,
-        template="pixel.fixture",
-        variables={},
-        text_body="Tracking fixture",
-        html_body=embed,
-    )
-    with ThreadPoolExecutor(max_workers=1) as executor:
-        executor.submit(asyncio.run, smtp.send(notification)).result(timeout=10)
+    # Pixel coverage uses an external test sender in the disposable inbox.
+    _capture_mail("recipient@example.com", reference, "Tracking fixture", embed)
     mail = os.environ["MAILPIT_TEST_URL"]
     messages = httpx2.get(mail + "/api/v1/messages").json()["messages"]
     captured = next(message for message in messages if message["Subject"] == reference)

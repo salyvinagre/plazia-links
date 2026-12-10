@@ -44,30 +44,19 @@ def test_ci_private_checkouts_require_an_explicit_credential(job, credential):
 
 
 @pytest.mark.parametrize("override", [False, True])
-def test_smtp_configuration_survives_release_projection(monkeypatch, tmp_path, override):
-    from plazia_tooling.release.plans import ReleaseExpansion
-
-    config = tmp_path / "smtp.toml"
-    config.write_text('[worker]\nsmtp_user="configured-user"\nsmtp_port=465\nsmtp_security="tls"\n')
+def test_delivery_configuration_survives_release_projection(monkeypatch, tmp_path, override):
+    config = tmp_path / "delivery.toml"
+    config.write_text('[worker]\ndelivery_sender="configured@example.test"\n')
     config.chmod(0o600)
     monkeypatch.setenv("PLZK_CONFIG_FILE", str(config))
-    fields = {"SMTP_USER": "override-user", "SMTP_PORT": "2525", "SMTP_SECURITY": "plain"}
-    environment = {"PLZK_WORKER_" + key: value for key, value in fields.items()} if override else {}
+    selector = "PLZK_WORKER_DELIVERY_SENDER"
+    monkeypatch.delenv(selector, raising=False)
     bindings = yaml.safe_load((ROOT / "ops/containers/compose.release.yaml").read_text())
-    for key in fields:
-        selector = "PLZK_WORKER_" + key
-        monkeypatch.delenv(selector, raising=False)
-        value = bindings["services"]["worker"]["environment"][selector]
-        resolved = (
-            ReleaseExpansion.text(value, env=environment)
-            if value is not None
-            else environment.get(selector)
-        )
-        if resolved is not None:
-            monkeypatch.setenv(selector, resolved)
-    settings = WorkerSettings()
-    assert (settings.smtp_user, settings.smtp_port, settings.smtp_security) == (
-        ("override-user", 2525, "plain") if override else ("configured-user", 465, "tls")
+    assert bindings["services"]["worker"]["environment"][selector] is None
+    if override:
+        monkeypatch.setenv(selector, "override@example.test")
+    assert WorkerSettings().delivery_sender == (
+        "override@example.test" if override else "configured@example.test"
     )
 
 
@@ -104,7 +93,7 @@ def test_ordered_deployment_projection_is_consumed_by_each_runtime(
     expected = "production" if environment == "production" else "preview"
     assert Settings().environment == WorkerSettings().environment == expected
     assert not IdentitySettings().allow_insecure_loopback
-    assert WorkerSettings().smtp_security == "starttls"
+    assert WorkerSettings().interval == 5
     assert config_file.stat().st_mode & 0o777 == 0o444
     assert tmp_path.stat().st_mode & 0o077 == 0
     assert not selected.enabled
@@ -239,7 +228,11 @@ def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
     assert set(provider.generated_key_names) <= set(generated)
     assert resolve_generated_secret_selectors(
         repo_root=ROOT, selection=selected, unit="runtime"
-    ) == ("PLZK_IDENTITY_CLIENT_SECRET",)
+    ) == (
+        "PLZK_IDENTITY_CLIENT_SECRET",
+        "PLZK_WORKER_DELIVERY_CLIENT_SECRET",
+        "PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK",
+    )
 
 
 def test_shared_secret_projection_mounts_credentials_only_into_their_consumers(tmp_path):
@@ -281,11 +274,13 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
         assert services[name]["networks"] == ["postgres"]
     worker = services["worker"]["environment"]
     assert set(worker) == {
-        "PLZK_WORKER_SMTP_HOST",
-        "PLZK_WORKER_SMTP_FROM",
-        "PLZK_WORKER_SMTP_USER",
-        "PLZK_WORKER_SMTP_PORT",
-        "PLZK_WORKER_SMTP_SECURITY",
+        "PLZK_IDENTITY_ISSUER",
+        "PLZK_WORKER_DELIVERY_ORIGIN",
+        "PLZK_WORKER_DELIVERY_CONSUMER_ID",
+        "PLZK_WORKER_DELIVERY_BUSINESS_ID",
+        "PLZK_WORKER_DELIVERY_ORGANIZATION_ID",
+        "PLZK_WORKER_DELIVERY_SENDER",
+        "PLZK_WORKER_DELIVERY_CLIENT_ID",
     }
     assert all(value["external"] for value in topology["networks"].values())
     base = yaml.safe_load((ROOT / "ops/containers/compose.yaml").read_text())

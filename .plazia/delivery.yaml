@@ -39,10 +39,6 @@ delivery:
           target: plazia/packages/plazia-contracts/pyproject.toml
         - source: ../plazia/packages/plazia-contracts/src
           target: plazia/packages/plazia-contracts/src
-        - source: ../plazia/packages/plazia-delivery/pyproject.toml
-          target: plazia/packages/plazia-delivery/pyproject.toml
-        - source: ../plazia/packages/plazia-delivery/src
-          target: plazia/packages/plazia-delivery/src
         - source: ../plazia/packages/plazia-feature/pyproject.toml
           target: plazia/packages/plazia-feature/pyproject.toml
         - source: ../plazia/packages/plazia-feature/src
@@ -162,14 +158,14 @@ delivery:
         - PLZK_IDENTITY_CLIENT_SECRET
         worker:
         - PLZK_WORKER_DATABASE_URL
-        - PLZK_WORKER_SMTP_PASSWORD
-      optional_secrets:
-      - PLZK_WORKER_SMTP_PASSWORD
+        - PLZK_WORKER_DELIVERY_CLIENT_SECRET
+        - PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK
       required_env:
       - PLZK_IDENTITY_OWNER_EMAIL
       - PLZK_OPENFGA_URL
-      - PLZK_WORKER_SMTP_HOST
-      - PLZK_WORKER_SMTP_FROM
+      - PLZK_WORKER_DELIVERY_ORIGIN
+      - PLZK_WORKER_DELIVERY_CONSUMER_ID
+      - PLZK_WORKER_DELIVERY_SENDER
       stack:
         overlays: [release]
         networks:
@@ -252,15 +248,7 @@ delivery:
         - PLZK_OPENFGA_URL
         - PLZK_IDENTITY_MACHINE_ISSUERS
         - PLZ_PKI_ROOT_VOLUME
-        - PLZK_WORKER_SMTP_HOST
-        - PLZK_WORKER_SMTP_FROM
-        dependencies: [plazia-postgres-links, identity, sessions, mailpit]
-        stack:
-          env:
-            PLZK_WORKER_SMTP_HOST: mailpit
-            PLZK_WORKER_SMTP_FROM: links@plazia.test
-            PLZK_WORKER_SMTP_PORT: '1025'
-            PLZK_WORKER_SMTP_SECURITY: plain
+        dependencies: [plazia-postgres-links, identity, sessions]
       production:
         policy: production
     policies:
@@ -294,12 +282,6 @@ delivery:
         PLZ_PKI_ROOT_VOLUME: PLZ_PKI_ROOT_VOLUME
       secret_outputs:
         PLZK_REDIS_URL: PLZK_REDIS_URL
-    mailpit:
-      phase: before
-      infrastructure:
-        repository: ../plazia
-        capability: services
-        unit: mailpit
     plazia-postgres-links:
       phase: before
       infrastructure:
@@ -321,6 +303,10 @@ delivery:
       outputs:
         PLZK_OPENFGA_URL: PLZI_AUTHZ_API_URL
         PLZI_SYSTEM_IDENTITY_DOMAIN: PLZI_SYSTEM_IDENTITY_DOMAIN
+        PLZI_DELIVERY_API_ID: PLZI_DELIVERY_API_ID
+        PLZI_DELIVERY_MESSAGES_CREATE_SCOPE_ID: PLZI_DELIVERY_MESSAGES_CREATE_SCOPE_ID
+        PLZI_DELIVERY_MESSAGES_READ_SCOPE_ID: PLZI_DELIVERY_MESSAGES_READ_SCOPE_ID
+        PLZI_DELIVERY_EVENTS_READ_SCOPE_ID: PLZI_DELIVERY_EVENTS_READ_SCOPE_ID
       secret_outputs:
         PLZK_OPENFGA_STORE_ID: PLZI_AUTHZ_STORE_ID
         PLZK_OPENFGA_MODEL_ID: PLZI_AUTHZ_MODEL_ID

@@ -24,7 +24,7 @@ Credential ownership is explicit:
 | Process | Secret selectors |
 | --- | --- |
 | API | `PLZK_DATABASE_URL`, `PLZK_REDIS_URL`, `PLZK_OPENFGA_STORE_ID`, `PLZK_OPENFGA_MODEL_ID`, `PLZK_IDENTITY_CLIENT_SECRET` |
-| Worker | `PLZK_WORKER_DATABASE_URL`, optional `PLZK_WORKER_SMTP_PASSWORD` |
+| Worker | `PLZK_WORKER_DATABASE_URL`, `PLZK_WORKER_DELIVERY_CLIENT_SECRET`, `PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK` |
 | Owner CLI and prepare/finish jobs | `PLZK_SCHEMA_DATABASE_URL` |
 | Flyway job | `PLZK_FLYWAY_USER_TOML` |
 
@@ -110,7 +110,7 @@ ordered tenant columns, cascade actions and validation state, so dropped or
 altered constraints cannot silently leave subscriptions or queued mail behind.
 
 ## Runtime
-ASGI entrypoint: app.main:app. The API uses a lazy shared PostgreSQL pool and requires Redis and OpenFGA. /health is startup readiness evidence, not ongoing SMTP or provider health.
+ASGI entrypoint: app.main:app. The API uses a lazy shared PostgreSQL pool and requires Redis and OpenFGA. /health is startup readiness evidence, not ongoing Delivery or provider health.
 
 Run from Links with the sibling shared packages available:
 
@@ -156,14 +156,10 @@ The provider declaration projects owner/API/worker DSNs and Flyway credentials.
 The migration order is prepare → literal Flyway migrate → finish → API/worker.
 Redis remains a required external secret binding for API sessions, replay and
 rate limits. This pass adds no Redis provider: the inspected current root
-capability catalog has none. Identity/OpenFGA installation outputs and SMTP
-bindings come from their owners. The Identity dependency consumes the
+capability catalog has none. Identity/OpenFGA and Delivery registration outputs come from their owners. The Identity dependency consumes the
 already-ready provider without deploying or destroying it, and projects its
 OpenFGA URL/store/model bindings. The management session bearer stays transient
-between provider hooks and never enters runtime secret mounts. Releases require explicit
-PLZK_WORKER_SMTP_HOST and PLZK_WORKER_SMTP_FROM; username, port and TLS mode
-use the worker TOML section unless explicitly supplied as worker-only
-environment overrides. Remote Compose mounts the packaged SQL artifact
+between provider hooks and never enters runtime secret mounts. Remote Compose mounts the packaged SQL artifact
 at ./flyway, while native development uses the source project.
 Worker secrets never enter the API, and
 owner/Flyway credentials never enter either runtime.
@@ -177,9 +173,23 @@ replicas with external PostgreSQL/Redis; the durable email worker runs
 separately. No deployment, DNS/tunnel
 change, stateful rollout or restore qualification was performed here.
 
-Run the persistent worker separately: uv run python -m worker.run. API processes do not drain email jobs. Worker settings use PLZK_WORKER_ selectors and the [worker] TOML section. SMTP security is starttls (default), tls or plain for isolated local capture only; plain SMTP is rejected in production. Timeout 10 seconds, worker idle interval 5 seconds, retry limit 5, exponential delays 30/60/120/240 seconds and cap 3600 seconds. Pending messages survive restart; SMTP acceptance immediately before a crash can duplicate delivery.
+### Worker and Delivery
 
-Delivery incident diagnosis starts with the worker role: count unsent jobs, attempts>=5 and next_attempt_at, without selecting email addresses. Repair SMTP/configuration first. Manual dead-letter replay changes delivery state and must be a targeted operator action. Retention purges delivered/dead subscribers after 30 days and old unactivated subscriptions after 365 days, cascading their jobs. Link deletion cancels waiting work.
+Run `uv run python -m worker.run` separately. The API does not drain email jobs.
+Use the approved HTTPS `PLZK_WORKER_DELIVERY_ORIGIN`, scoped
+`PLZK_WORKER_DELIVERY_CONSUMER_ID` and authorized `PLZK_WORKER_DELIVERY_SENDER`.
+The Identity hook issues the worker's DPoP credentials. Set a Delivery
+organization only when the consumer is entitled to that exact organization.
+The [environment example](../.env.example) lists the worker selectors.
+
+Pending intents survive restart. The worker retries admission with the original
+key and expiry. Delivery owns provider execution and retries. The PostgreSQL
+inbox commits status custody before updating a job. A feed gap stops the reader
+and requires targeted checkpoint reconciliation rather than silently skipping facts.
+
+Diagnose the queue with unsent count, attempts and next-attempt times. Check
+the scoped Delivery binding and feed checkpoint before any manual replay.
+Do not select recipient addresses for incident metrics. Retention purges delivered/dead subscribers after 30 days and old unactivated subscriptions after 365 days, cascading their jobs. Link deletion cancels waiting work.
 
 Schema rollback is a restore of the prior database snapshot and matching application revision; never run Flyway clean or redeploy the old ORM runtime against this schema. No live restore, deployment, Identity account, or production inbox gate was exercised by local acceptance.
 
@@ -198,7 +208,7 @@ Identity's actual document parser and hook providers from that checkout;
 not a new Links runtime service. The shared checkouts must publish the Python
 3.14 package contracts consumed by this lockfile; local source changes are not
 proof of publication. The disposable acceptance lane uses Docker, a local OAuth
-issuer and SMTP capture. Workflow execution on GitHub remains unverified here.
+issuer and a test-only Mailpit provider stand-in. Workflow execution on GitHub remains unverified here.
 
 ## Telemetry
 PLZK_TELEMETRY_EXPORT_DRIVER=noop is the API default; the worker uses PLZK_WORKER_TELEMETRY_EXPORT_DRIVER. Set it to otel and configure PLZK_TELEMETRY_OTLP_ENDPOINT for shared OTLP HTTP export. All signals use stable service.name=plazia-links, service.namespace=plazia, version 0.2.0 and the deployment environment; api/worker use distinct instrumentation scopes. Configure the collector and dashboards through the platform owner. Export and queue-sampling failures remain passive. Provider shutdown flushes on normal API/worker exit.

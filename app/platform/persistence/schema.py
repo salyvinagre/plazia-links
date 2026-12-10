@@ -73,6 +73,9 @@ _RLS_TABLES: Final = frozenset(
     }
 )
 _STATISTICS_TABLES: Final = frozenset({"links.statistics", "links.statistics_coverage"})
+_DELIVERY_TABLES: Final = frozenset(
+    {"platform.integration_event_checkpoints", "platform.integration_event_receipts"}
+)
 _DELETION_FKS: Final = {
     "fk_statistics_link_organization": (
         "links.statistics",
@@ -258,6 +261,8 @@ class SchemaAuthority:
         expected_tables = _EXPECTED_TABLES | (_STATISTICS_TABLES if statistics else set())
         if pixels:
             expected_tables |= {"links.pixels"}
+        if int(revision) >= 8:
+            expected_tables |= _DELIVERY_TABLES
         if tables != expected_tables:
             raise SchemaError("Links table catalog differs from the packaged migrations")
 
@@ -276,6 +281,8 @@ class SchemaAuthority:
         expected_rls = _RLS_TABLES | ({"links.statistics"} if statistics else set())
         if pixels:
             expected_rls |= {"links.pixels"}
+        if int(revision) >= 8:
+            expected_rls |= _DELIVERY_TABLES
         if rls != expected_rls:
             raise SchemaError("Links row-level security differs from the packaged migrations")
 
@@ -355,6 +362,11 @@ class SchemaAuthority:
                         AND a.attnum>0 AND NOT a.attisdropped
                         AND (%(revision)s < 4 OR a.attname NOT IN ('organization_id','link_id'))
                         AND has_column_privilege(%(app)s,c.oid,a.attnum,'SELECT'))
+                WHEN n.nspname='platform' AND c.relname IN
+                    ('integration_event_receipts','integration_event_checkpoints')
+                    THEN has_any_column_privilege(%(app)s,c.oid,'SELECT,INSERT,UPDATE')
+                        OR has_table_privilege(%(app)s,c.oid,'DELETE')
+                        OR has_table_privilege(%(worker)s,c.oid,'DELETE')
                 WHEN n.nspname='platform' AND c.relname='activation_emails'
                     THEN has_any_column_privilege(%(app)s,c.oid,'SELECT')
                 WHEN n.nspname='access' AND c.relname='organizations'
@@ -582,6 +594,15 @@ class SchemaAuthority:
                 ),
             }
         )
+        if revision >= 8:
+            for table in sorted(_DELIVERY_TABLES):
+                values[table, table.rsplit(".", 1)[1] + "_worker"] = (
+                    "*",
+                    True,
+                    role,
+                    "true",
+                    "true",
+                )
         if app is not None:
             # Only upgrade admission reads the immutable V6 policy names.
             policy_owner = "workload" if revision == 6 else "client"

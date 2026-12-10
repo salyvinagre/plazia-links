@@ -1,21 +1,20 @@
-from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
-from shared_notifications.capture import SentEmailNotification
+from shared_delivery.email import SubmitEmailMessageRequest
+from shared_delivery.messages import MessageReceiptResponse
 
 from app.contexts.links.application.dto.notification import EmailJobDto
 
 
 class EmailTransport(Protocol):
-    async def send(self, notification: SentEmailNotification) -> None: ...
-
-
-class DeliveryLease(Protocol):
-    job: EmailJobDto | None
-
-    async def complete(self) -> None: ...
-    async def fail(self) -> None: ...
+    async def submit_delivery(
+        self,
+        request: SubmitEmailMessageRequest,
+        *,
+        idempotency_key: str,
+    ) -> MessageReceiptResponse: ...
 
 
 class DeliveryQueue(Protocol):
-    def claim(self) -> AbstractAsyncContextManager[DeliveryLease]: ...
+    async def claim(self) -> EmailJobDto | None: ...
+    async def bind_delivery(self, job: EmailJobDto, message_id: str) -> None: ...

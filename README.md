@@ -153,7 +153,7 @@ upgrade through forward migrations. Removed inherited marketing/authentication/w
 
 Configuration and releases use shared Plazia tooling. Shared activation remains pending Identity deployment and worker qualification; see
 [deployment ownership and admission](docs/DEPLOYMENT.md). Owner commands require
-`PLZK_SCHEMA_DATABASE_URL`; worker SMTP settings use `PLZK_WORKER_`.
+`PLZK_SCHEMA_DATABASE_URL`; worker Delivery settings use `PLZK_WORKER_`. See the [deployment guide](docs/DEPLOYMENT.md#worker-and-delivery).
 
 ## Continuous integration
 

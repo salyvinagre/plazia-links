@@ -1,8 +1,6 @@
 """Durable settlement, privacy, causal parenting and passive exporter failures."""
 
-from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock
-from uuid import uuid7
 
 import pytest
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -12,10 +10,9 @@ from shared_observability.telemetry import (
     TelemetryService,
 )
 
-from app.contexts.links.application.dto.notification import EmailJobDto
 from app.contexts.links.application.workflows.notifications import ActivationEmailsWorkflow
 from app.kernel.api import ApiContract
-from tests.unit.test_notifications import Lease, Queue
+from tests.unit.test_notifications import job, receipt
 
 
 async def test_public_resolution_preserves_request_lineage(application, identity_client, issuer):
@@ -46,36 +43,29 @@ async def test_public_resolution_preserves_request_lineage(application, identity
 
 
 @pytest.mark.parametrize(
-    ("failure", "attempts", "outcome"), [(False, 0, "sent"), (True, 0, "retry"), (True, 4, "dead")]
+    ("failure", "attempts", "outcome"),
+    [(False, 1, "admitted"), (True, 1, "retry"), (True, 5, "dead")],
 )
 async def test_delivery_metrics_count_only_committed_bounded_outcomes(failure, attempts, outcome):
     sink = InMemoryTelemetrySink()
     telemetry = TelemetryService(sink=sink)
-    queue = Queue(Lease(EmailJobDto(uuid7(), "private@example.com", "private-code", attempts)))
-    transport = AsyncMock()
+    queue, transport = AsyncMock(), AsyncMock()
+    queue.claim.return_value = job(attempts)
+    transport.submit_delivery.return_value = receipt(queue.claim.return_value)
     if failure:
-        transport.send.side_effect = OSError("private@example.com")
-    assert await ActivationEmailsWorkflow(
-        queue, transport, "https://links.example", telemetry
-    ).run_once()
+        transport.submit_delivery.side_effect = OSError("private@example.com")
+    assert await ActivationEmailsWorkflow(queue, transport, telemetry).run_once()
     records = sink.metric_records()
     terminal = [record for record in records if record.name == "links.activation.outcome"]
     assert len(terminal) == 1 and terminal[0].attributes.to_dict() == {"links.outcome": outcome}
     assert [r.value for r in records if r.name == "links.activation.leases"] == [1, 0]
     assert "private" not in repr(records)
 
-    class FailedCommitQueue(Queue):
-        @asynccontextmanager
-        async def claim(self):
-            yield self.lease
-            raise RuntimeError("commit failed")
-
-    before = len(terminal)
-    with pytest.raises(RuntimeError, match="commit failed"):
-        await ActivationEmailsWorkflow(
-            FailedCommitQueue(queue.lease), transport, "https://links.example", telemetry
-        ).run_once()
-    assert len([r for r in sink.metric_records() if r.name == "links.activation.outcome"]) == before
+    if not failure:
+        queue.bind_delivery.side_effect = RuntimeError("commit failed")
+        assert await ActivationEmailsWorkflow(queue, transport, telemetry).run_once()
+        last = [r for r in sink.metric_records() if r.name == "links.activation.outcome"][-1]
+        assert last.attributes.to_dict() == {"links.outcome": "retry"}
 
 
 async def test_consumer_span_keeps_durable_parent_and_provider_span_without_recipient():
@@ -85,11 +75,11 @@ async def test_consumer_span_keeps_durable_parent_and_provider_span_without_reci
         trace_exporter=exporter,
     )
     parent = "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01"
-    job = EmailJobDto(uuid7(), "private@example.com", "private-code", 0, parent)
+    queue, client = AsyncMock(), AsyncMock()
+    queue.claim.return_value = job(parent=parent)
+    client.submit_delivery.return_value = receipt(queue.claim.return_value)
     try:
-        assert await ActivationEmailsWorkflow(
-            Queue(Lease(job)), AsyncMock(), "https://links.example", telemetry
-        ).run_once()
+        assert await ActivationEmailsWorkflow(queue, client, telemetry).run_once()
         telemetry.force_flush()
         spans = exporter.get_finished_spans()
         consumer = next(s for s in spans if s.kind.name == "CONSUMER")
@@ -109,12 +99,13 @@ async def test_exporter_failure_cannot_change_delivery_acknowledgement():
         def emit_metric(self, record):
             raise RuntimeError("export unavailable")
 
-    queue = Queue(Lease(EmailJobDto(uuid7(), "private@example.com", "private-code", 0)))
+    queue, client = AsyncMock(), AsyncMock()
+    queue.claim.return_value = job()
+    client.submit_delivery.return_value = receipt(queue.claim.return_value)
     assert await ActivationEmailsWorkflow(
-        queue, AsyncMock(), "https://links.example", TelemetryService(sink=BrokenSink())
+        queue, client, TelemetryService(sink=BrokenSink())
     ).run_once()
-    queue.lease.complete.assert_awaited_once()
-    queue.lease.fail.assert_not_awaited()
+    queue.bind_delivery.assert_awaited_once()
 
 
 async def test_http_metrics_use_resolved_route_templates(application, identity_client):

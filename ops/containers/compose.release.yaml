@@ -13,12 +13,17 @@ services:
       PLZK_IDENTITY_MACHINE_ISSUERS: ${PLZK_IDENTITY_MACHINE_ISSUERS:-[]}
   worker:
     networks: [postgres, plazia-services]
+    volumes:
+      - pki_root:/run/plazia/pki-root:ro
     environment:
-      PLZK_WORKER_SMTP_HOST: ${PLZK_WORKER_SMTP_HOST:?Select the SMTP endpoint}
-      PLZK_WORKER_SMTP_FROM: ${PLZK_WORKER_SMTP_FROM:?Select the sender address}
-      PLZK_WORKER_SMTP_USER:
-      PLZK_WORKER_SMTP_PORT:
-      PLZK_WORKER_SMTP_SECURITY:
+      PLZK_IDENTITY_ISSUER:
+      PLZK_WORKER_DELIVERY_ORIGIN:
+      PLZK_WORKER_DELIVERY_CONSUMER_ID:
+      PLZK_WORKER_DELIVERY_BUSINESS_ID:
+      PLZK_WORKER_DELIVERY_ORGANIZATION_ID:
+      PLZK_WORKER_DELIVERY_SENDER:
+      PLZK_WORKER_DELIVERY_CLIENT_ID:
+
 volumes:
   pki_root:
     name: ${PLZ_PKI_ROOT_VOLUME:?Select the Root workload CA}

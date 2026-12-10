@@ -449,7 +449,7 @@ async def test_openapi_documents_scopes_without_tenant_selectors(identity_client
 
 
 def test_identity_configuration_fails_closed():
-    from app.platform.settings import IdentitySettings, Settings
+    from app.platform.settings import IdentitySettings, PublicSettings
 
     with pytest.raises(ValueError):
         IdentitySettings(
@@ -466,7 +466,9 @@ def test_identity_configuration_fails_closed():
     with pytest.raises(ValueError):
         insecure.validate_deployment(production=True)
     with pytest.raises(ValueError):
-        Settings(environment="production", smtp_security="plain").validate_runtime()
+        PublicSettings(allow_insecure_loopback=True).validate_endpoints(
+            ("http://127.0.0.1:8000",), production=True
+        )
 
 
 @pytest.mark.asyncio

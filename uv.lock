@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14, <3.16"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -1374,47 +1374,17 @@ dependencies = [
     { name = "plazia-kernel" },
 ]
 
-[package.metadata]
-requires-dist = [{ name = "plazia-kernel", editable = "../plazia/packages/plazia-kernel" }]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = ">=9.1.1,<10" },
-    { name = "ruff", specifier = ">=0.17.2,<1" },
-]
-
-[[package]]
-name = "plazia-delivery"
-version = "0.2.0"
-source = { editable = "../plazia/packages/plazia-delivery" }
-dependencies = [
-    { name = "plazia-authlib", extra = ["authn"] },
-    { name = "plazia-cli" },
-    { name = "plazia-http", extra = ["fastapi", "httpx2"] },
-    { name = "plazia-kernel" },
-    { name = "plazia-messaging" },
-    { name = "plazia-observability", extra = ["otel"] },
-    { name = "plazia-persistence" },
-    { name = "plazia-settings" },
-    { name = "psycopg" },
-    { name = "pydantic-settings" },
-    { name = "uvicorn" },
+[package.optional-dependencies]
+delivery = [
+    { name = "pydantic" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "plazia-authlib", extras = ["authn"], editable = "../plazia/packages/plazia-authlib" },
-    { name = "plazia-cli", editable = "../plazia/packages/plazia-cli" },
-    { name = "plazia-http", extras = ["httpx2", "fastapi"], editable = "../plazia/packages/plazia-http" },
     { name = "plazia-kernel", editable = "../plazia/packages/plazia-kernel" },
-    { name = "plazia-messaging", editable = "../plazia/packages/plazia-messaging" },
-    { name = "plazia-observability", extras = ["otel"], editable = "../plazia/packages/plazia-observability" },
-    { name = "plazia-persistence", editable = "../plazia/packages/plazia-persistence" },
-    { name = "plazia-settings", editable = "../plazia/packages/plazia-settings" },
-    { name = "psycopg", specifier = ">=3.3.6,<4" },
-    { name = "pydantic-settings", specifier = ">=2.16.1,<3" },
-    { name = "uvicorn", specifier = ">=0.54.0,<1" },
+    { name = "pydantic", marker = "extra == 'delivery'", specifier = ">=2.0,<3" },
 ]
+provides-extras = ["delivery"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1465,13 +1435,17 @@ httpx2 = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", marker = "extra == 'acme'", specifier = ">=47,<50" },
     { name = "fastapi", marker = "extra == 'fastapi'", specifier = ">=0.115,<1" },
+    { name = "h11", marker = "extra == 'acme'", specifier = ">=0.16,<1" },
+    { name = "httpx2", marker = "extra == 'acme'", specifier = ">=2.16,<3" },
     { name = "httpx2", marker = "extra == 'httpx2'", specifier = ">=2.16.0" },
+    { name = "lacme", marker = "extra == 'acme'", specifier = ">=1.2.1,<1.3" },
     { name = "plazia-feature", marker = "extra == 'feature'", editable = "../plazia/packages/plazia-feature" },
     { name = "plazia-kernel", editable = "../plazia/packages/plazia-kernel" },
     { name = "pydantic", marker = "extra == 'fastapi'", specifier = ">=2.12,<3" },
 ]
-provides-extras = ["httpx2", "feature", "fastapi"]
+provides-extras = ["acme", "httpx2", "feature", "fastapi"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1550,7 +1524,6 @@ dev = [
     { name = "mypy" },
     { name = "playwright" },
     { name = "plazia-authlib", extra = ["testing"] },
-    { name = "plazia-delivery" },
     { name = "plazia-tooling" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -1587,7 +1560,6 @@ dev = [
     { name = "mypy", specifier = ">=1.13,<3" },
     { name = "playwright", specifier = ">=1.55,<2" },
     { name = "plazia-authlib", extras = ["testing"], editable = "../plazia/packages/plazia-authlib" },
-    { name = "plazia-delivery", editable = "../plazia/packages/plazia-delivery" },
     { name = "plazia-tooling", editable = "../plazia/packages/plazia-tooling" },
     { name = "pytest", specifier = ">=9,<10" },
     { name = "pytest-asyncio", specifier = ">=1,<2" },
@@ -1628,27 +1600,25 @@ name = "plazia-notifications"
 version = "0.1.0"
 source = { editable = "../plazia/packages/plazia-notifications" }
 dependencies = [
-    { name = "httpx2" },
+    { name = "plazia-authlib", extra = ["authn"] },
+    { name = "plazia-contracts", extra = ["delivery"] },
     { name = "plazia-http", extra = ["httpx2"] },
-    { name = "plazia-kernel", extra = ["contacts"] },
+    { name = "plazia-kernel" },
     { name = "plazia-messaging" },
     { name = "plazia-observability" },
-    { name = "plazia-settings" },
     { name = "pydantic" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "httpx2", specifier = ">=2.16.0" },
+    { name = "plazia-authlib", extras = ["authn"], editable = "../plazia/packages/plazia-authlib" },
+    { name = "plazia-contracts", extras = ["delivery"], editable = "../plazia/packages/plazia-contracts" },
     { name = "plazia-http", extras = ["httpx2"], editable = "../plazia/packages/plazia-http" },
-    { name = "plazia-kernel", extras = ["contacts"], editable = "../plazia/packages/plazia-kernel" },
+    { name = "plazia-kernel", editable = "../plazia/packages/plazia-kernel" },
     { name = "plazia-messaging", editable = "../plazia/packages/plazia-messaging" },
     { name = "plazia-observability", editable = "../plazia/packages/plazia-observability" },
-    { name = "plazia-settings", editable = "../plazia/packages/plazia-settings" },
     { name = "pydantic", specifier = ">=2.0,<3" },
-    { name = "telethon", marker = "extra == 'mtproto'", specifier = ">=1.45.0,<2" },
 ]
-provides-extras = ["mtproto"]
 
 [package.metadata.requires-dev]
 dev = [

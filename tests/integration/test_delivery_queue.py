@@ -1,25 +1,35 @@
 """Worker recovery and competing claims against the actual Flyway-owned schema."""
 
 import asyncio
+from datetime import UTC, datetime
 
 import pytest
+from shared_delivery.events import (
+    MessageProjectionDto,
+    MessageStatusChangedPayloadDto,
+    event_partition_key,
+)
+from shared_delivery.ids import DeliveryConsumerId
+from shared_delivery.messages import MessageChannelRequest
 from shared_identity import OrganizationId
 from shared_kernel.contacts import NormalizedEmail
+from shared_messaging import IntegrationEventEnvelope
 from shared_persistence import PostgresConnectionContext
+from shared_persistence.inbox import PostgresEventInbox
 
-from app.contexts.links.adapters.repositories.sql.notifications import PostgresDeliveryQueue
 from app.contexts.links.domain.link import LinkPatch, PublicCode
 from app.platform.database import PostgresDatabase
 from app.platform.persistence.schema import SchemaAuthority, SchemaError
 from tests.integration.test_postgres_links import _bind_organization, _cleanup
 from tests.integration.test_postgres_links import postgres_urls as postgres_urls
+from tests.unit.test_notifications import postgres_queue
 
 
 @pytest.mark.slow
 async def test_claims_recovery_bounded_retries_and_runtime_roles(postgres_urls):
     urls = postgres_urls
-    assert SchemaAuthority(urls.app).check(runtime="app").revision == "7"
-    assert SchemaAuthority(urls.worker).check(runtime="worker").revision == "7"
+    assert SchemaAuthority(urls.app).check(runtime="app").revision == "8"
+    assert SchemaAuthority(urls.worker).check(runtime="worker").revision == "8"
     with pytest.raises(SchemaError, match="dedicated role"):
         SchemaAuthority(urls.owner).check(runtime="app")
     org = OrganizationId.new()
@@ -35,50 +45,68 @@ async def test_claims_recovery_bounded_retries_and_runtime_roles(postgres_urls):
                 org, link.id, LinkPatch(frozenset({"destination_url"}), "https://example.com/ready")
             )
             await scope.links.ready_subscriptions(org, link.id)
-        queue = PostgresDeliveryQueue(urls.worker)
-        async with queue.claim() as first:
-            assert first.job is not None
-            async with queue.claim() as second:
-                assert second.job is not None and second.job.id != first.job.id
-                retry_id = second.job.id
-                await second.fail()
-            await first.complete()
-        async with queue.claim() as empty:
-            assert empty.job is None
+        queue = postgres_queue(urls.worker)
+        first, retry = await asyncio.gather(queue.claim(), queue.claim())
+        assert first is not None and retry is not None and first.id != retry.id
+        assert await queue.claim() is None
+
+        # A concurrent reader can bind acceptance before the submit response is observed.
+        business = first.intent.beneficiary.business_id
+        consumer = DeliveryConsumerId.new()
+        feed_scope = event_partition_key(str(consumer), business, None)
+        inbox = PostgresEventInbox(urls.worker, scope=feed_scope)
+        now = datetime.now(UTC)
+        fact = MessageStatusChangedPayloadDto(
+            consumer_id=str(consumer.uuid),
+            business_id=business,
+            message=MessageProjectionDto(
+                message_id="accepted-message",
+                request_ref=first.intent.request_ref,
+                channel=MessageChannelRequest.model_validate(first.intent.channel.model_dump()),
+                state="accepted",
+                revision=3,
+                created_at=now,
+                updated_at=now,
+                accepted_at=now,
+                expires_at=first.intent.expires_at,
+            ),
+        )
+        event = IntegrationEventEnvelope.create(
+            event_type="delivery.message.status_changed",
+            producer="plazia-delivery",
+            subject="messages/accepted-message",
+            partition_key=feed_scope,
+            payload=fact.model_dump(mode="json"),
+            occurred_at=now,
+        )
         async with PostgresConnectionContext.open(urls.owner) as connection:
-            row = await (
-                await connection.execute(
-                    "SELECT attempts,next_attempt_at > now() "
-                    "FROM platform.activation_emails WHERE id=%s",
-                    (retry_id,),
-                )
-            ).fetchone()
-            assert row == (1, True)
-            await connection.execute(
-                "UPDATE platform.activation_emails SET next_attempt_at=now() WHERE id=%s",
-                (retry_id,),
+            before = await connection.execute(
+                "SELECT sent_at FROM platform.activation_emails WHERE id=%s",
+                (first.id,),
             )
-            await connection.commit()
-        with pytest.raises(asyncio.CancelledError):
-            async with queue.claim() as cancelled:
-                assert cancelled.job.id == retry_id and cancelled.job.attempts == 1
-                await cancelled.complete()
-                raise asyncio.CancelledError
-        async with queue.claim() as recovered:
-            assert recovered.job.id == retry_id and recovered.job.attempts == 1
-            await recovered.fail()
+            assert await before.fetchone() == (None,)
+        assert await inbox.receive((event,), checkpoint=(None, "page-one"))
+        assert await inbox.apply_one(queue.apply_delivery)
+        await queue.bind_delivery(first, "accepted-message")
+        with pytest.raises(ValueError, match="conflicts"):
+            await queue.bind_delivery(first, "conflicting-message")
         async with PostgresConnectionContext.open(urls.owner) as connection:
+            after = await connection.execute(
+                "SELECT sent_at FROM platform.activation_emails WHERE id=%s",
+                (first.id,),
+            )
+            assert await after.fetchone() == (now,)
             await connection.execute(
                 "UPDATE platform.activation_emails SET attempts=4,next_attempt_at=now() "
                 "WHERE id=%s",
-                (retry_id,),
+                (retry.id,),
             )
             await connection.commit()
-        async with queue.claim() as last:
-            assert last.job.attempts == 4
-            await last.fail()
-        async with queue.claim() as dead:
-            assert dead.job is None
+        recovered = await queue.claim()
+        assert recovered is not None and recovered.id == retry.id and recovered.attempts == 5
+        assert recovered.intent == retry.intent
+        assert await queue.claim() is None
+        retry_id = retry.id
         async with database.scope(org, readonly=False) as scope:
             await scope.links.delete(org, link.id)
         async with PostgresConnectionContext.open(urls.worker) as connection:

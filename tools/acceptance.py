@@ -152,6 +152,8 @@ def run():
                 },
             )
         )
+        # Private fixture credentials are owned by the rootless host user.
+        migration_args = f"--network {NAME} --user=0 --security-opt=label=disable"
         env = {
             **os.environ,
             "POSTGRES_OWNER_TEST_URL": owner,
@@ -160,7 +162,7 @@ def run():
             "PLZK_SCHEMA_DATABASE_URL": owner.replace("postgres@", roles["links_owner"] + "@"),
             "PLZK_REDIS_URL": f"redis://127.0.0.1:{port(NAME + '-redis', 6379)}/0",
             "PLZK_FLYWAY_USER_TOML_FILE": str(flyway),
-            "FLYWAY_NETWORK_ARGS": "--network " + NAME,
+            "FLYWAY_NETWORK_ARGS": migration_args,
             "CONTAINER": ENGINE,
         }
         # Verify a direct fresh install separately from the populated upgrade.
@@ -194,7 +196,7 @@ def run():
         subprocess.run(
             ["make", "flyway-migrate"],
             cwd=ROOT,
-            env=env | {"FLYWAY_NETWORK_ARGS": "--network " + NAME + " -e FLYWAY_TARGET=1"},
+            env=env | {"FLYWAY_NETWORK_ARGS": migration_args + " -e FLYWAY_TARGET=1"},
             check=True,
         )
         from shared_identity import OrganizationId
@@ -233,13 +235,13 @@ def run():
         subprocess.run(
             ["make", "flyway-migrate"],
             cwd=ROOT,
-            env=env | {"FLYWAY_NETWORK_ARGS": "--network " + NAME + " -e FLYWAY_TARGET=2"},
+            env=env | {"FLYWAY_NETWORK_ARGS": migration_args + " -e FLYWAY_TARGET=2"},
             check=True,
         )
         subprocess.run(
             ["make", "flyway-migrate"],
             cwd=ROOT,
-            env=env | {"FLYWAY_NETWORK_ARGS": "--network " + NAME + " -e FLYWAY_TARGET=4"},
+            env=env | {"FLYWAY_NETWORK_ARGS": migration_args + " -e FLYWAY_TARGET=4"},
             check=True,
         )
         with psycopg.connect(owner) as connection:
@@ -268,7 +270,7 @@ def run():
                 "DELETE FROM access.organizations WHERE organization_id=%s", (organization.uuid,)
             )
         print(
-            "Populated V1 → V4 → V5 upgrade preserves statistics and deletion chains.", flush=True
+            "Populated V1 → V4 → V8 upgrade preserves statistics and deletion chains.", flush=True
         )
         fga = f"http://127.0.0.1:{port(NAME + '-openfga', 8080)}"
         wait_http(fga + "/healthz")
@@ -290,6 +292,8 @@ def run():
                 "--rm",
                 "-v",
                 str(modelpath) + ":/model.fga:ro",
+                "--security-opt=label=disable",
+                "--user=0",
                 cli,
                 "model",
                 "transform",

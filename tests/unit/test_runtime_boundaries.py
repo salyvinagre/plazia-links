@@ -45,7 +45,7 @@ async def test_openfga_reader_manager_machine_and_denial(principal):
     authority._authorization._client = AsyncMock()
     authority._authorization._client.check.return_value.allowed = True
     await authority.require(AuthorizationAttempt(principal, "links:read", context))
-    assert authority._authorization._client.check.await_args.args[0].relation == "reader"
+    assert authority._authorization._client.check.await_args.args[0].relation == "can_read_links"
     for permission in (
         "pools:read",
         "pixels:read",
@@ -59,7 +59,9 @@ async def test_openfga_reader_manager_machine_and_denial(principal):
             )
         )
         relation = authority._authorization._client.check.await_args.args[0].relation
-        assert relation == ("reader" if permission.endswith(":read") else "manager")
+        assert relation == (
+            "can_read_links" if permission.endswith(":read") else "can_manage_links"
+        )
     await authority.require(
         AuthorizationAttempt(
             replace(principal, subject="mch_0199a112345670008000000000000004"),
@@ -68,7 +70,7 @@ async def test_openfga_reader_manager_machine_and_denial(principal):
         )
     )
     request = authority._authorization._client.check.await_args.args[0]
-    assert request.relation == "manager" and request.user.startswith("machine:mch_")
+    assert request.relation == "can_manage_links" and request.user.startswith("machine:mch_")
     assert request.object == "organization:" + ORG_A
     authority._authorization._client.check.return_value.allowed = False
     with pytest.raises(AccessDeniedError):
@@ -339,7 +341,11 @@ def test_runtime_settings_do_not_open_another_process_secret_files(
     secret.chmod(0o600)
     monkeypatch.setenv(database_selector + "_FILE", str(secret))
     settings = model()
-    settings.validate_runtime()
+    if model is WorkerSettings:
+        with pytest.raises(ValueError, match="registered Links Delivery machine"):
+            settings.validate_runtime()
+    else:
+        settings.validate_runtime()
     assert settings.database_url.get_secret_value() == "postgresql://fixture@db/links"
     assert "database_url" not in settings.model_dump()
     assert "fixture@db" not in repr(settings)
@@ -369,7 +375,7 @@ def test_runtime_database_is_required_even_without_provider_configuration(model)
     "section,field",
     [
         ("app", "database_url"),
-        ("worker", "smtp_password"),
+        ("worker", "delivery_client_secret"),
         ("owner", "database_url"),
         ("identity", "client_secret"),
     ],

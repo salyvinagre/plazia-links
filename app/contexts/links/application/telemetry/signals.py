@@ -11,7 +11,7 @@ ENQUEUE_DURATION = MetricDefinition(
 PROCESS_DURATION = MetricDefinition(
     "links.activation.process.duration", TelemetryMetricKind.histogram, "s"
 )
-SMTP_DURATION = MetricDefinition(
+DELIVERY_DURATION = MetricDefinition(
     "links.activation.provider.duration", TelemetryMetricKind.histogram, "s"
 )
 OUTCOME = MetricDefinition("links.activation.outcome", TelemetryMetricKind.counter)

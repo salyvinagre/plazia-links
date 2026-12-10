@@ -61,7 +61,7 @@ Bind an authorized Identity organization with the owner CLI after installation:
 the API credential. Native development may supply explicit Identity bindings
 without running the release hooks. Root selects the shared release for the
 isolated `id-5` preview. Its scope includes the declared Identity issuer,
-the session provider's restricted Redis credential and preview Mailpit.
+the session provider's restricted Redis credential and the separate Delivery client binding.
 Provider enrollment and production acceptance have separate evidence gates.
 
 ## Local testing

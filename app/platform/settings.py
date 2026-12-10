@@ -73,20 +73,30 @@ class Settings(ServiceSettings):
 class WorkerSettings(ServiceSettings):
     model_config = SettingsConfigDict(env_prefix="PLZK_WORKER_")
     section: ClassVar[str] = "worker"
-    smtp_host: str = "localhost"
-    smtp_port: int = Field(default=587, ge=1, le=65535)
-    smtp_user: str = ""
-    smtp_password: SecretStr = Field(default=SecretStr(""), exclude=True, repr=False)
-    smtp_from: str = "no-reply@example.com"
-    smtp_from_name: str = "Plazia Links"
-    smtp_security: Literal["starttls", "tls", "plain"] = "starttls"
-    smtp_timeout: float = Field(default=10, gt=0, le=60)
-    interval: float = Field(default=5, ge=0.1, le=3600)
+    delivery_origin: str = ""
+    delivery_consumer_id: str = ""
+    delivery_business_id: str = ""
+    delivery_organization_id: str = ""
+    delivery_sender: str = ""
+    delivery_client_id: str = ""
+    delivery_client_secret: SecretStr = Field(default=SecretStr(""), exclude=True, repr=False)
+    delivery_dpop_private_jwk: SecretStr = Field(default=SecretStr(""), exclude=True, repr=False)
+    interval: float = Field(default=5, ge=0.1, le=60)
 
     def validate_runtime(self) -> None:
         super().validate_runtime()
-        if self.environment in {"production", "prod"} and self.smtp_security == "plain":
-            raise ValueError("Production SMTP requires TLS")
+        if not all(
+            (
+                self.delivery_origin,
+                self.delivery_consumer_id,
+                self.delivery_business_id,
+                self.delivery_sender,
+                self.delivery_client_id,
+                self.delivery_client_secret.get_secret_value(),
+                self.delivery_dpop_private_jwk.get_secret_value(),
+            )
+        ):
+            raise ValueError("The worker requires a registered Links Delivery machine and sender")
 
 
 class OwnerSettings(RuntimeSettings):
@@ -115,9 +125,9 @@ class PublicSettings(RuntimeSettings):
         return tuple(HttpOrigin().normalize(value, "Machine issuer") for value in values)
 
     def validate_public_origin(self, *, production: bool) -> None:
-        self._validate_origins((self.public_base_url,), production=production)
+        self.validate_endpoints((self.public_base_url,), production=production)
 
-    def _validate_origins(self, urls: tuple[str, ...], *, production: bool) -> None:
+    def validate_endpoints(self, urls: tuple[str, ...], *, production: bool) -> None:
         from urllib.parse import urlsplit
 
         for url in urls:
@@ -174,7 +184,7 @@ class IdentitySettings(PublicSettings):
             raise ValueError("Distinct API audience and bounded session lifetime are required")
         if len(set(self.machine_issuers)) != len(self.machine_issuers):
             raise ValueError("Machine issuers must be unique")
-        self._validate_origins(
+        self.validate_endpoints(
             (self.issuer, self.public_base_url, *self.machine_issuers), production=production
         )
         ApiContract.validate_base(self.audience)
