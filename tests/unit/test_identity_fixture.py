@@ -3,12 +3,42 @@
 from pathlib import Path
 
 import pytest
+from plazia_authlib.authn.auth import JoseDpopKey
 from plazia_authlib.testing import IdentityFixture
 
 from app.contexts.access.adapters.identity_tokens import IdentityTokenVerifier
 from app.contexts.access.domain.principal import InvalidCredentialsError
 from app.platform.access import AccessRuntime
 from tests.identity_support import ORG_A, ORG_B, LinksIssuer, MemoryState, bearer
+
+
+async def test_primary_issuer_accepts_an_application_subject_without_weakening_issuer_trust():
+    with LinksIssuer() as primary, LinksIssuer() as secondary:
+        verifier = IdentityTokenVerifier(primary.url, primary.audience, (secondary.url,))
+        key = JoseDpopKey.generate()
+        try:
+            subject = primary.identity.machine.actor_id
+
+            def token(issuer, sub):
+                return issuer.authority.issue_machine_credential(
+                    issuer.identity.machine,
+                    issuer.identity.client,
+                    scopes=("pools:create", "links:update"),
+                    confirmation_jkt=key.thumbprint,
+                    claim_overrides={"sub": sub},
+                )
+
+            principal = await verifier.access_token(token(primary, subject))
+            assert principal.subject == subject
+            assert principal.client_id == primary.identity.client.client_id
+            assert principal.scopes == frozenset({"pools:create", "links:update"})
+            assert principal.confirmation_jkt == key.thumbprint
+            assert str(principal.organization_id) == ORG_A
+            for value in (token(secondary, subject), token(primary, "app_invalid")):
+                with pytest.raises(InvalidCredentialsError):
+                    await verifier.access_token(value)
+        finally:
+            await verifier.close()
 
 
 @pytest.mark.parametrize("custom", [False, True])

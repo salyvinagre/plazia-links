@@ -4,13 +4,15 @@ from typing import cast
 
 from plazia_authlib.authn.contracts import SharedIdentityRejectedError
 from plazia_authlib.authn.verifier import DiscoveryBackedSharedIdentityVerifier
+from plazia_authlib.authz.vocabulary import AuthzSubjectKind
 from shared_http.httpx import HttpxTextClient
-from shared_identity import MachineId, OrganizationId, UserId
+from shared_identity import OrganizationId
 
 from app.contexts.access.domain.principal import (
     AccessUnavailableError,
     InvalidCredentialsError,
     Principal,
+    subject_kind,
 )
 
 
@@ -38,16 +40,16 @@ class IdentityTokenVerifier:
                 token=token, audience=self.audience
             )
             subject = cast(str, claims["sub"])
-            canonical = MachineId(subject) if subject.startswith("mch_") else UserId(subject)
+            kind = subject_kind(subject)
             issuer = cast(str, claims["iss"])
             if issuer not in self._issuers or (
-                issuer != self.issuer and not isinstance(canonical, MachineId)
+                issuer != self.issuer and kind is not AuthzSubjectKind.machine
             ):
                 raise InvalidCredentialsError
             confirmation = cast(dict[str, str], claims.get("cnf", {}))
             return Principal(
                 issuer,
-                str(canonical),
+                kind.id_type(subject).canonical(),
                 cast(str, claims["client_id"]),
                 OrganizationId(claims.get("org")),
                 frozenset(cast(str, claims.get("scope", "")).split()),
@@ -59,7 +61,7 @@ class IdentityTokenVerifier:
             if error.code == "shared_identity_document_unavailable":
                 raise AccessUnavailableError from error
             raise InvalidCredentialsError from error
-        except (TypeError, ValueError) as error:
+        except (KeyError, TypeError, ValueError) as error:
             raise InvalidCredentialsError from error
 
     async def id_token(

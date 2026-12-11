@@ -33,7 +33,7 @@ def principal():
     )
 
 
-async def test_openfga_reader_manager_machine_and_denial(principal):
+async def test_openfga_reader_manager_machine_application_and_denial(principal):
     authority = OpenFgaOrganizationAuthority("http://localhost:8080", "store", "model")
     context = RequestContext.for_actor(
         actor_id=principal.subject,
@@ -72,9 +72,14 @@ async def test_openfga_reader_manager_machine_and_denial(principal):
     request = authority._authorization._client.check.await_args.args[0]
     assert request.relation == "can_manage_links" and request.user.startswith("machine:mch_")
     assert request.object == "organization:" + ORG_A
+    application = replace(principal, subject="app_0199a112345670008000000000000005")
+    await authority.require(AuthorizationAttempt(application, "links:create", context))
+    request = authority._authorization._client.check.await_args.args[0]
+    assert request.user == "application:" + application.subject
+    assert request.relation == "can_manage_links" and request.object == "organization:" + ORG_A
     authority._authorization._client.check.return_value.allowed = False
     with pytest.raises(AccessDeniedError):
-        await authority.require(AuthorizationAttempt(principal, "links:read", context))
+        await authority.require(AuthorizationAttempt(application, "links:read", context))
     authority._authorization._client.check.side_effect = OSError("private endpoint")
     with pytest.raises(AccessUnavailableError):
         await authority.require(AuthorizationAttempt(principal, "links:read", context))

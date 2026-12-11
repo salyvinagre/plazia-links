@@ -5,7 +5,14 @@ Register a confidential authorization-code client with callback {public_base}/au
 
 API credentials follow Identity's signed RS256 RFC9068 profile: typ at+jwt, matching iss/aud, canonical org UUIDv7, sub, client_id, scope, exp/iat and jti. Tokens with cnf.jkt must use DPoP and provide a valid proof for the configured public origin/path and HTTP method. Proof replay uses atomic Redis NX. Cookies never authorize the API. The protocol owner is `plazia_authlib.authn`: its OAuth client supplies the resource during the PKCE exchange, and its JWT reader validates access and ID token profiles. Links maps verified claims to its canonical principals, pins the credential destination, and owns browser sessions and the Redis replay store.
 
-The portfolio OpenFGA organization model must contain reader and manager relations. User/machine subjects use shared canonical usr_/mch_ IDs. An owner/admin/business manager may mutate Links within its organization; organization reader authority permits reads. Tokens' client capabilities constrain every action independently. Checks use the configured immutable model ID and higher consistency, fail closed on invalid/unavailable decisions, and precede database reads. Links never writes membership tuples.
+The portfolio OpenFGA organization model must support Links read and management
+permissions. Users and machine principals use canonical `usr_` and `mch_` IDs.
+An `app_` subject from the primary issuer remains an application and needs a
+`links_operator` relation on the verified organization. It does not get user
+or machine membership. Scopes and an active local binding still apply. Checks
+use the configured immutable model ID and higher consistency, fail closed on
+invalid or unavailable decisions, and precede database reads. Links never
+writes membership tuples.
 
 The API also checks an active local issuer+org binding. The operator binds the canonical organization directly; no local user, workspace, role or synthetic tenant is created at login. Existing management sessions lose access when authority or binding is revoked.
 
