@@ -58,6 +58,7 @@ services:
   worker:
     <<: *runtime
     restart: unless-stopped
+    stop_signal: SIGINT
     command: [python, -m, worker.run]
     healthcheck: {disable: true}
     environment:

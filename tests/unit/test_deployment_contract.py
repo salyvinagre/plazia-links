@@ -60,6 +60,12 @@ def test_delivery_configuration_survives_release_projection(monkeypatch, tmp_pat
     )
 
 
+def test_worker_release_stop_uses_asyncio_cancellation():
+    services = yaml.safe_load((ROOT / "ops/containers/compose.yaml").read_text())["services"]
+    assert services["worker"].get("stop_signal") == "SIGINT"
+    assert "stop_signal" not in services["api"]
+
+
 @pytest.mark.parametrize("port", ["invalid", "65536", "-1"])
 def test_public_origins_reject_invalid_ports(port):
     with pytest.raises(ValueError):

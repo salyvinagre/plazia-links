@@ -176,6 +176,8 @@ change, stateful rollout or restore qualification was performed here.
 ### Worker and Delivery
 
 Run `uv run python -m worker.run` separately. The API does not drain email jobs.
+Compose sends the worker `SIGINT` so its poll and work loops cancel and close
+their clients before the process exits. Use the same signal for a native worker.
 Use the approved HTTPS `PLZK_WORKER_DELIVERY_ORIGIN`, scoped
 `PLZK_WORKER_DELIVERY_CONSUMER_ID` and authorized `PLZK_WORKER_DELIVERY_SENDER`.
 The Identity hook issues the worker's DPoP credentials. Set a Delivery

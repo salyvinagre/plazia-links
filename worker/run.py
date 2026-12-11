@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from contextlib import suppress
 from time import monotonic
 
 from plazia_authlib.authn.transport import IdentityHttpTransport
@@ -130,4 +131,5 @@ class WorkerRuntime:
 
 
 if __name__ == "__main__":
-    asyncio.run(WorkerRuntime(WorkerSettings(), PublicSettings()).run())
+    with suppress(KeyboardInterrupt):
+        asyncio.run(WorkerRuntime(WorkerSettings(), PublicSettings()).run())
