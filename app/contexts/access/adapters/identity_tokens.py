@@ -4,15 +4,13 @@ from typing import cast
 
 from plazia_authlib.authn.contracts import SharedIdentityRejectedError
 from plazia_authlib.authn.verifier import DiscoveryBackedSharedIdentityVerifier
-from plazia_authlib.authz.vocabulary import AuthzSubjectKind
 from shared_http.httpx import HttpxTextClient
-from shared_identity import OrganizationId
+from shared_identity import ApplicationId, OrganizationId, UserId
 
 from app.contexts.access.domain.principal import (
     AccessUnavailableError,
     InvalidCredentialsError,
     Principal,
-    subject_kind,
 )
 
 
@@ -40,16 +38,16 @@ class IdentityTokenVerifier:
                 token=token, audience=self.audience
             )
             subject = cast(str, claims["sub"])
-            kind = subject_kind(subject)
+            canonical = ApplicationId(subject) if subject.startswith("app_") else UserId(subject)
             issuer = cast(str, claims["iss"])
             if issuer not in self._issuers or (
-                issuer != self.issuer and kind is not AuthzSubjectKind.machine
+                issuer != self.issuer and not isinstance(canonical, ApplicationId)
             ):
                 raise InvalidCredentialsError
             confirmation = cast(dict[str, str], claims.get("cnf", {}))
             return Principal(
                 issuer,
-                kind.id_type(subject).canonical(),
+                str(canonical),
                 cast(str, claims["client_id"]),
                 OrganizationId(claims.get("org")),
                 frozenset(cast(str, claims.get("scope", "")).split()),

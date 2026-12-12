@@ -157,6 +157,7 @@ async def test_dpop_machine_token_and_shared_replay_protection(identity_client, 
         issuer.identity.machine,
         replace(issuer.identity.client, client_id="m2m-fixture"),
         confirmation_jkt=thumbprint,
+        claim_overrides={"sub": "app_0199a112345670008000000000000004"},
     )
     uri = str(identity_client.base_url).rstrip("/") + "/api/v1/links"
     proof = await issuer.proof(key, method="POST", uri=uri, access_token=token)

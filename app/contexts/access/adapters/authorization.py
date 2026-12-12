@@ -16,7 +16,7 @@ from plazia_authlib.authz.vocabulary import (
 )
 
 from app.contexts.access.application.authorization import AuthorizationAttempt
-from app.contexts.access.domain import principal
+from app.contexts.access.domain.principal import AccessDeniedError, AccessUnavailableError
 
 
 class OpenFgaOrganizationAuthority:
@@ -35,14 +35,19 @@ class OpenFgaOrganizationAuthority:
         actor = attempt.actor
         actor.require(attempt.permission)
         if attempt.context is None:
-            raise principal.AccessUnavailableError
+            raise AccessUnavailableError
         operation = attempt.context.operation_context
         traceparent = operation.traceparent
         if traceparent is None:
-            raise principal.AccessUnavailableError
+            raise AccessUnavailableError
         identity = attempt.context.actor_context
+        subject = (
+            AuthzSubjectRef.application(actor.subject)
+            if actor.subject.startswith("app_")
+            else AuthzSubjectRef.user(actor.subject)
+        )
         request = AuthzCheckRequest(
-            subject=AuthzSubjectRef(principal.subject_kind(actor.subject), actor.subject),
+            subject=subject,
             object=AuthzObjectRef("organization", str(actor.organization_id), AuthzRepo.identity),
             action=self._registry.action_for(
                 object_type="organization", action_name="links." + attempt.permission.split(":")[1]
@@ -62,9 +67,9 @@ class OpenFgaOrganizationAuthority:
         )
         decision = await self._authorization.check(request)
         if decision.decision == AuthzDecisionValue.unavailable:
-            raise principal.AccessUnavailableError
+            raise AccessUnavailableError
         if not decision.permits_service_attempt:
-            raise principal.AccessDeniedError("organization_authority")
+            raise AccessDeniedError("organization_authority")
 
     async def close(self) -> None:
         await self._authorization.close()

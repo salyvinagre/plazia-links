@@ -33,7 +33,7 @@ def principal():
     )
 
 
-async def test_openfga_reader_manager_machine_application_and_denial(principal):
+async def test_openfga_reader_manager_application_and_denial(principal):
     authority = OpenFgaOrganizationAuthority("http://localhost:8080", "store", "model")
     context = RequestContext.for_actor(
         actor_id=principal.subject,
@@ -64,22 +64,18 @@ async def test_openfga_reader_manager_machine_application_and_denial(principal):
         )
     await authority.require(
         AuthorizationAttempt(
-            replace(principal, subject="mch_0199a112345670008000000000000004"),
+            replace(principal, subject="app_0199a112345670008000000000000004"),
             "links:create",
             context,
         )
     )
     request = authority._authorization._client.check.await_args.args[0]
-    assert request.relation == "can_manage_links" and request.user.startswith("machine:mch_")
+    assert request.relation == "can_manage_links"
+    assert request.user == "application:app_0199a112345670008000000000000004"
     assert request.object == "organization:" + ORG_A
-    application = replace(principal, subject="app_0199a112345670008000000000000005")
-    await authority.require(AuthorizationAttempt(application, "links:create", context))
-    request = authority._authorization._client.check.await_args.args[0]
-    assert request.user == "application:" + application.subject
-    assert request.relation == "can_manage_links" and request.object == "organization:" + ORG_A
     authority._authorization._client.check.return_value.allowed = False
     with pytest.raises(AccessDeniedError):
-        await authority.require(AuthorizationAttempt(application, "links:read", context))
+        await authority.require(AuthorizationAttempt(principal, "links:read", context))
     authority._authorization._client.check.side_effect = OSError("private endpoint")
     with pytest.raises(AccessUnavailableError):
         await authority.require(AuthorizationAttempt(principal, "links:read", context))
@@ -309,10 +305,10 @@ def test_domain_validation_rejects_private_ambiguous_and_reserved_inputs():
         "http://[::1]",
     ):
         with pytest.raises(ValueError):
-            Destination(url)
+            Destination().normalize(url, "destination_url")
     for code in ("login", "a" * 33, "a b"):
         with pytest.raises(ValueError):
-            PublicCode(code)
+            PublicCode().normalize(code, "short_code")
     with pytest.raises(ValueError):
         LinkDraft(None)
     with pytest.raises(ValueError):
@@ -346,11 +342,7 @@ def test_runtime_settings_do_not_open_another_process_secret_files(
     secret.chmod(0o600)
     monkeypatch.setenv(database_selector + "_FILE", str(secret))
     settings = model()
-    if model is WorkerSettings:
-        with pytest.raises(ValueError, match="registered Links Delivery machine"):
-            settings.validate_runtime()
-    else:
-        settings.validate_runtime()
+    settings.validate_runtime()
     assert settings.database_url.get_secret_value() == "postgresql://fixture@db/links"
     assert "database_url" not in settings.model_dump()
     assert "fixture@db" not in repr(settings)

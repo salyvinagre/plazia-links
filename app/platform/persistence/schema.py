@@ -242,6 +242,7 @@ class SchemaAuthority:
         revision = str(history[-1][0])
         statistics = int(revision) >= 3
         pixels = int(revision) >= 5
+        delivery_tables = _DELIVERY_TABLES if int(revision) >= 8 else set()
         schemas = self._owned_schemas(connection)
         if schemas != frozenset((*_OWNED_SCHEMAS, _MIGRATION_SCHEMA)):
             raise SchemaError("Links PostgreSQL schemas are incomplete")
@@ -258,11 +259,11 @@ class SchemaAuthority:
                 ([*_OWNED_SCHEMAS, _MIGRATION_SCHEMA],),
             ).fetchall()
         )
-        expected_tables = _EXPECTED_TABLES | (_STATISTICS_TABLES if statistics else set())
+        expected_tables = (
+            _EXPECTED_TABLES | delivery_tables | (_STATISTICS_TABLES if statistics else set())
+        )
         if pixels:
             expected_tables |= {"links.pixels"}
-        if int(revision) >= 8:
-            expected_tables |= _DELIVERY_TABLES
         if tables != expected_tables:
             raise SchemaError("Links table catalog differs from the packaged migrations")
 
@@ -278,11 +279,11 @@ class SchemaAuthority:
                 ([*_OWNED_SCHEMAS],),
             ).fetchall()
         )
-        expected_rls = _RLS_TABLES | ({"links.statistics"} if statistics else set())
+        expected_rls = (
+            _RLS_TABLES | delivery_tables | ({"links.statistics"} if statistics else set())
+        )
         if pixels:
             expected_rls |= {"links.pixels"}
-        if int(revision) >= 8:
-            expected_rls |= _DELIVERY_TABLES
         if rls != expected_rls:
             raise SchemaError("Links row-level security differs from the packaged migrations")
 
@@ -595,14 +596,9 @@ class SchemaAuthority:
             }
         )
         if revision >= 8:
-            for table in sorted(_DELIVERY_TABLES):
-                values[table, table.rsplit(".", 1)[1] + "_worker"] = (
-                    "*",
-                    True,
-                    role,
-                    "true",
-                    "true",
-                )
+            for table in _DELIVERY_TABLES:
+                name = table.removeprefix("platform.") + "_worker"
+                values[table, name] = ("*", True, role, "true", "true")
         if app is not None:
             # Only upgrade admission reads the immutable V6 policy names.
             policy_owner = "workload" if revision == 6 else "client"

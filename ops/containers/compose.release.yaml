@@ -6,16 +6,19 @@ services:
   schema-finish:
     networks: [postgres]
   api:
-    networks: [postgres, plazia-edge, plazia-services]
-    volumes:
-      - pki_root:/run/plazia/pki-root:ro
+    entrypoint: [/bin/sh, /usr/local/bin/step-tls, root]
+    command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, '8000', --no-access-log, --no-proxy-headers]
     environment:
+      PLZ_PKI_CA_URL: ${PLZ_PKI_CA_URL:?CA binding required}
+      PLZ_PKI_ROOT_FINGERPRINT: ${PLZ_PKI_ROOT_FINGERPRINT:?CA root fingerprint required}
       PLZK_IDENTITY_MACHINE_ISSUERS: ${PLZK_IDENTITY_MACHINE_ISSUERS:-[]}
-  worker:
+    networks: [postgres, plazia-edge, plazia-services]
+  activation-email: &delivery-runtime
+    entrypoint: [/bin/sh, /usr/local/bin/step-tls, root]
     networks: [postgres, plazia-services]
-    volumes:
-      - pki_root:/run/plazia/pki-root:ro
     environment:
+      PLZ_PKI_CA_URL: ${PLZ_PKI_CA_URL:?CA binding required}
+      PLZ_PKI_ROOT_FINGERPRINT: ${PLZ_PKI_ROOT_FINGERPRINT:?CA root fingerprint required}
       PLZK_IDENTITY_ISSUER:
       PLZK_WORKER_DELIVERY_ORIGIN:
       PLZK_WORKER_DELIVERY_CONSUMER_ID:
@@ -23,11 +26,8 @@ services:
       PLZK_WORKER_DELIVERY_ORGANIZATION_ID:
       PLZK_WORKER_DELIVERY_SENDER:
       PLZK_WORKER_DELIVERY_CLIENT_ID:
-
-volumes:
-  pki_root:
-    name: ${PLZ_PKI_ROOT_VOLUME:?Select the Root workload CA}
-    external: true
+  delivery-reader:
+    <<: *delivery-runtime
 networks:
   postgres:
     name: ${PLZ_POSTGRES_NETWORK:?Select the admitted PostgreSQL network}

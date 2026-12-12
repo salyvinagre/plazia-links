@@ -8,7 +8,14 @@ from enum import StrEnum
 from typing import Annotated, ClassVar
 from urllib.parse import urlsplit
 
-from shared_kernel.fields import AnnotatedFields, CanonicalIdField, Length, StringValue
+from shared_kernel.fields import (
+    AnnotatedFields,
+    BoolValue,
+    CanonicalIdField,
+    FieldNormalizer,
+    Length,
+    StringValue,
+)
 
 from app.kernel.ids import PoolId
 
@@ -61,19 +68,17 @@ class LinkPolicy:
         return cls(level, selected)
 
 
-@dataclass(frozen=True, slots=True)
-class Destination:
-    value: Annotated[str, StringValue(), Length(minimum=1, maximum=8192)]
+class Destination(FieldNormalizer):
+    """Validate a public redirect target without rewriting it."""
 
-    def __post_init__(self) -> None:
-        AnnotatedFields.normalize(self)
-        value = self.value
+    def normalize(self, value: object, field_name: str) -> str:
         if (
-            not 1 <= len(value) <= 8192
+            not isinstance(value, str)
+            or not 1 <= len(value) <= 8192
             or any(c.isspace() or ord(c) < 33 or ord(c) == 127 for c in value)
             or "\\" in value
         ):
-            raise InvalidLinkError("Destination must be an HTTP(S) URL without whitespace")
+            raise InvalidLinkError(f"{field_name} must be an HTTP(S) URL without whitespace")
         try:
             parsed = urlsplit(value)
             _ = parsed.port
@@ -105,11 +110,10 @@ class Destination:
             if not documentation and (not address.is_global or address.is_multicast):
                 raise InvalidLinkError("Private destination is not allowed")
         # Only lexical checks: registration never fetches the destination or resolves its DNS.
+        return value
 
 
-@dataclass(frozen=True, slots=True)
-class PublicCode:
-    value: Annotated[str, StringValue(), Length(minimum=3, maximum=32)]
+class PublicCode(FieldNormalizer):
     RESERVED: ClassVar[frozenset[str]] = frozenset(
         {
             "api",
@@ -126,13 +130,14 @@ class PublicCode:
         }
     )
 
-    def __post_init__(self) -> None:
-        AnnotatedFields.normalize(self)
+    def normalize(self, value: object, field_name: str) -> str:
         if (
-            not re.fullmatch(r"[A-Za-z0-9_-]{3,32}", self.value)
-            or self.value.lower() in self.RESERVED
+            not isinstance(value, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{3,32}", value)
+            or value.lower() in self.RESERVED
         ):
-            raise InvalidLinkError("Short code is invalid or reserved")
+            raise InvalidLinkError(f"{field_name} is invalid or reserved")
+        return value
 
     @classmethod
     def generate(cls, entropy: Entropy = Entropy.low) -> str:
@@ -146,9 +151,9 @@ class PublicCode:
 
 @dataclass(frozen=True, slots=True)
 class LinkDraft:
-    destination_url: str | None
+    destination_url: Annotated[str | None, Destination()]
     title: Annotated[str | None, StringValue(), Length(maximum=200)] = None
-    short_code: str | None = None
+    short_code: Annotated[str | None, PublicCode()] = None
     notes: Annotated[str | None, StringValue(), Length(maximum=4000)] = None
     pool_id: Annotated[PoolId | None, CanonicalIdField(PoolId)] = None
     entropy: Entropy | None = None
@@ -156,32 +161,26 @@ class LinkDraft:
 
     def __post_init__(self) -> None:
         AnnotatedFields.normalize(self)
-        if self.destination_url is not None:
-            Destination(self.destination_url)
-        elif self.pool_id is None:
+        if self.destination_url is None and self.pool_id is None:
             raise InvalidLinkError("Reserved links must belong to a pool")
-        if self.short_code is not None:
-            PublicCode(self.short_code)
 
 
 @dataclass(frozen=True, slots=True)
 class LinkPatch:
     fields: frozenset[str]
-    destination_url: str | None = None
+    destination_url: Annotated[str | None, Destination()] = None
     title: Annotated[str | None, StringValue(), Length(maximum=200)] = None
     notes: Annotated[str | None, StringValue(), Length(maximum=4000)] = None
-    is_active: bool | None = None
+    is_active: Annotated[bool | None, BoolValue()] = None
 
     def __post_init__(self) -> None:
         AnnotatedFields.normalize(self)
         if not self.fields or not self.fields <= {"destination_url", "title", "notes", "is_active"}:
             raise InvalidLinkError("Only explicit, editable link fields may be patched")
-        if "destination_url" in self.fields:
-            if self.destination_url is None:
-                raise InvalidLinkError("Destination cannot be null")
-            Destination(self.destination_url)
-        if "is_active" in self.fields and type(self.is_active) is not bool:
-            raise InvalidLinkError("Active state must be a boolean")
+        if "destination_url" in self.fields and self.destination_url is None:
+            raise InvalidLinkError("Destination cannot be null")
+        if "is_active" in self.fields and self.is_active is None:
+            raise InvalidLinkError("Active state cannot be null")
 
 
 class IdempotencyConflictError(Exception):

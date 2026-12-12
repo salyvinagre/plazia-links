@@ -4,6 +4,10 @@ from pathlib import Path
 
 import pytest
 import yaml
+from plazia_tooling.delivery.application.commands.ensure_dependency.handler import (
+    DependencyCatalog,
+    DependencyPhase,
+)
 from plazia_tooling.release.compose_stack import ComposeStackConfig
 from plazia_tooling.release.config import ReleaseConfig
 from plazia_tooling.release.configuration import (
@@ -13,6 +17,7 @@ from plazia_tooling.release.configuration import (
 from plazia_tooling.release.secrets import ReleaseSecretProjection
 
 from app.platform.settings import IdentitySettings, PublicSettings, Settings, WorkerSettings
+from tools.environment import LinksEnvironment
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -23,18 +28,21 @@ def test_ci_private_checkouts_require_an_explicit_credential(job, credential):
     import subprocess
 
     steps = yaml.safe_load((ROOT / ".github/workflows/check.yml").read_text())["jobs"][job]["steps"]
-    guard = next(step for step in steps if "PLZK_SHARED_SOURCE_TOKEN" in step.get("env", {}))
+    guard = next(
+        step for step in steps if step.get("name") == "Require the private source credential"
+    )
     result = subprocess.run(
         ["/bin/sh", "-eu", "-c", guard["run"]],
-        env={"PLZK_SHARED_SOURCE_TOKEN": credential},
+        env={"PLAZIA_GIT_TOKEN": credential},
         capture_output=True,
         text=True,
         check=False,
     )
     assert result.returncode == (0 if credential else 1)
     assert not credential or credential not in result.stdout + result.stderr
-    private = [step for step in steps if step.get("with", {}).get("repository")]
-    assert {step["with"]["repository"] for step in private} == {
+    private = [step for step in steps if step.get("uses", "").startswith("actions/checkout@")]
+    assert {step["with"].get("repository", "salyvinagre/plazia-links") for step in private} == {
+        "salyvinagre/plazia-links",
         "salyvinagre/plazia",
         "salyvinagre/plazia-identity",
     }
@@ -52,7 +60,7 @@ def test_delivery_configuration_survives_release_projection(monkeypatch, tmp_pat
     selector = "PLZK_WORKER_DELIVERY_SENDER"
     monkeypatch.delenv(selector, raising=False)
     bindings = yaml.safe_load((ROOT / "ops/containers/compose.release.yaml").read_text())
-    assert bindings["services"]["worker"]["environment"][selector] is None
+    assert bindings["services"]["activation-email"]["environment"][selector] is None
     if override:
         monkeypatch.setenv(selector, "override@example.test")
     assert WorkerSettings().delivery_sender == (
@@ -62,7 +70,7 @@ def test_delivery_configuration_survives_release_projection(monkeypatch, tmp_pat
 
 def test_worker_release_stop_uses_asyncio_cancellation():
     services = yaml.safe_load((ROOT / "ops/containers/compose.yaml").read_text())["services"]
-    assert services["worker"].get("stop_signal") == "SIGINT"
+    assert services["delivery-reader"]["stop_signal"] == "SIGINT"
     assert "stop_signal" not in services["api"]
 
 
@@ -103,7 +111,8 @@ def test_ordered_deployment_projection_is_consumed_by_each_runtime(
     assert config_file.stat().st_mode & 0o777 == 0o444
     assert tmp_path.stat().st_mode & 0o077 == 0
     assert not selected.enabled
-    assert not config.resolve(environment=environment, destination="remote", env=env).enabled
+    remote = config.resolve(environment=environment, destination="remote", env=env)
+    assert remote.enabled == (environment != "production")
 
 
 @pytest.mark.parametrize("environment", ["pr-42", "production"])
@@ -149,7 +158,11 @@ def test_provider_claim_keeps_owner_api_worker_credentials_distinct():
     dependency = declared["delivery"]["dependencies"]["plazia-postgres-links"]
     assert set(dependency["secret_outputs"].values()) == set(claim.secret_outputs)
     selected = ReleaseConfig.from_repo(ROOT).resolve(environment="pr-42", env={})
-    assert selected.release.values["dependencies"] == ["plazia-postgres-links", "identity"]
+    assert selected.release.values["dependencies"] == [
+        "plazia-postgres-links",
+        "identity",
+        "sessions",
+    ]
     parsed = DependencyConfig.from_mapping("plazia-postgres-links", dependency, repo_root=ROOT)
     assert parsed.infrastructure is not None
     provision = parsed.infrastructure.resolve(release_environment="pr-42", label="Links PostgreSQL")
@@ -225,9 +238,7 @@ def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
     assert {scope.ref for scope in grant.scopes} == {scope.ref for scope in api.scopes}
     provider = resolve_environment_provider(ROOT, selected, {})
     assert set(provider.generated_key_names) == {output.key for output in document.outputs}
-    assert "PLZK_SHARED_SOURCE_TOKEN" not in {
-        variable.name for variable in provider.registry.variables
-    }
+    assert "PLAZIA_GIT_TOKEN" not in {variable.name for variable in provider.registry.variables}
     generated = resolve_hook_selectors(
         repo_root=ROOT, selection=selected, generated=True, unit="runtime"
     )
@@ -257,8 +268,11 @@ def test_shared_secret_projection_mounts_credentials_only_into_their_consumers(t
     )
     payload = yaml.safe_load(projection.compose_file.read_text())["services"]
     api = payload["api"]["environment"]
-    worker = payload["worker"]["environment"]
+    worker = payload["activation-email"]["environment"]
+    assert payload["delivery-reader"]["environment"] == worker
     assert api["PLZK_DATABASE_URL_FILE"].endswith("plzk_database_url")
+    assert api["PLZK_OPENFGA_MODEL_ID_FILE"].endswith("plzk_openfga_model_id")
+    assert "PLZK_OPENFGA_MODEL_ID_FILE" not in worker
     assert worker["PLZK_WORKER_DATABASE_URL_FILE"].endswith("plzk_worker_database_url")
     assert "PLZK_SCHEMA_DATABASE_URL_FILE" not in api | worker
     assert "PLZK_IDENTITY_CLIENT_SECRET_FILE" not in worker
@@ -275,11 +289,13 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
     topology = yaml.safe_load((ROOT / "ops/containers/compose.release.yaml").read_text())
     services = topology["services"]
     assert set(services["api"]["networks"]) == {"postgres", "plazia-edge", "plazia-services"}
-    assert set(services["worker"]["networks"]) == {"postgres", "plazia-services"}
+    assert set(services["activation-email"]["networks"]) == {"postgres", "plazia-services"}
     for name in ("schema-prepare", "schema-migrate", "schema-finish"):
         assert services[name]["networks"] == ["postgres"]
-    worker = services["worker"]["environment"]
+    worker = services["activation-email"]["environment"]
     assert set(worker) == {
+        "PLZ_PKI_CA_URL",
+        "PLZ_PKI_ROOT_FINGERPRINT",
         "PLZK_IDENTITY_ISSUER",
         "PLZK_WORKER_DELIVERY_ORIGIN",
         "PLZK_WORKER_DELIVERY_CONSUMER_ID",
@@ -296,7 +312,13 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
         ",/run/secrets/plzk_flyway_user.toml"
     )
     assert "/health" in base["services"]["api"]["healthcheck"]["test"][-1]
-    assert base["services"]["worker"]["healthcheck"]["disable"]
+    reader = base["services"]["delivery-reader"]
+    assert reader["command"] == ["python", "-m", "worker.run", "--read-events"]
+    assert reader["scale"] == 1
+    assert services["delivery-reader"] == services["activation-email"]
+    job = base["services"]["activation-email"]
+    assert job["healthcheck"]["disable"]
+    assert job["scale"] == 0 and job["restart"] == "no"
     assert "ports" not in base["services"]["api"]
     assert (
         base["services"]["api"]["depends_on"]["schema-finish"]["condition"]
@@ -313,6 +335,26 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
     assert artifact.source_path(ROOT).joinpath("migrations/V2__pool_management.sql").is_file()
 
 
+def test_release_captures_activation_and_retention_for_the_runtime_unit():
+    from plazia_tooling.release.hooks.command import ReleaseHookCommand
+
+    selected = ReleaseConfig.from_repo(ROOT).resolve(environment="id-7", destination="remote")
+    image = "example.invalid/links@sha256:" + "a" * 64
+    jobs = ReleaseHookCommand.capture(
+        repo_root=ROOT,
+        selection=selected,
+        environment={"PLZK_IMAGE": image, "PLZK_SCHEMA_DATABASE_ID": "fixture-links-db"},
+        unit="runtime",
+        operations=True,
+    )
+    assert jobs is not None
+    assert {job.name: job.arguments for job in jobs} == {
+        "links-activation-email": ("python", "-m", "worker.run"),
+        "links-subscription-cleanup": ("python", "-m", "worker.run", "--cleanup"),
+    }
+    assert all(job.service == "activation-email" and job.inputs["image"] == image for job in jobs)
+
+
 def test_release_runtime_toml_loads_for_the_worker(monkeypatch, tmp_path):
     config = tmp_path / "links.toml"
     config.write_bytes((ROOT / "ops/containers/config/runtime.toml").read_bytes())
@@ -322,7 +364,24 @@ def test_release_runtime_toml_loads_for_the_worker(monkeypatch, tmp_path):
     assert PublicSettings().machine_issuers == ()
 
 
-def test_printer_preview_enables_only_the_remote_links_release():
+@pytest.mark.parametrize("environment", ("id-5", "id-6", "id-7"))
+def test_printer_preview_enables_only_the_remote_links_release(environment):
     config = ReleaseConfig.from_repo(ROOT)
-    assert config.resolve(environment="id-5", destination="remote").enabled
-    assert not config.resolve(environment="id-5", destination="local").enabled
+    remote = config.resolve(environment=environment, destination="remote")
+    assert remote.enabled
+    assert not config.resolve(environment=environment, destination="local").enabled
+    dependencies = DependencyCatalog.from_repo(ROOT).for_plan(environment, DependencyPhase.BEFORE)
+    (identity,) = (dependency for dependency in dependencies if dependency.name == "identity")
+    assert not identity.lifecycle
+    assert "PLZK_OPENFGA_MODEL_ID" not in identity.secret_outputs
+    assert "PLZK_OPENFGA_MODEL_ID" in remote.required_secrets
+    steps = remote.release.values["stack"]["up"]["steps"]
+    assert all(step["kind"] != "secrets_ensure" for step in steps)
+
+
+@pytest.mark.parametrize("database_id", ("links-a", "links-b"))
+def test_links_credentials_are_scoped_to_the_admitted_database(database_id):
+    provider = LinksEnvironment(
+        ROOT, {"PLZK_SCHEMA_DATABASE_ID": database_id}, plan_environment="preview"
+    )
+    assert provider.generated_secret_scope() == database_id

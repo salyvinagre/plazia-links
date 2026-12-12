@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from plazia_authlib.authz.vocabulary import AuthzSubjectKind
 from shared_identity.canonical_ids import OrganizationId
 from shared_kernel.fields import AnnotatedFields, CanonicalIdField, Text
 
@@ -12,11 +11,6 @@ Permission = Literal[
     Literal["pools:read", "pools:create", "pools:update", "pools:delete"],
     Literal["pixels:read", "pixels:create", "pixels:delete", "statistics:read"],
 ]
-_SUBJECT_KINDS = {kind.id_type.canonical_prefix(): kind for kind in AuthzSubjectKind}
-
-
-def subject_kind(subject: str) -> AuthzSubjectKind:
-    return _SUBJECT_KINDS[subject.partition("_")[0]]
 
 
 class InvalidCredentialsError(Exception):

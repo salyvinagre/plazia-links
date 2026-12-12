@@ -32,7 +32,6 @@ _PROVIDED = frozenset(
     {
         "PLZK_OPENFGA_URL",
         "PLZK_OPENFGA_STORE_ID",
-        "PLZK_OPENFGA_MODEL_ID",
         "PLZK_SCHEMA_DATABASE_ID",
     }
 )
@@ -157,16 +156,6 @@ def build_registry() -> EnvRegistry:
                 surface=EnvSurface.OPERATOR,
                 default="plazia-links:local",
             ),
-            EnvVariable(
-                name="PLZK_SHARED_SOURCE_TOKEN",
-                env_class=EnvClass.REQUIRED,
-                purpose="CI credential for the private shared-source checkout.",
-                producer=EnvProducer.SECRETS,
-                consumer=EnvConsumer.RELEASE_ENV,
-                surface=EnvSurface.INTERNAL,
-                category=EnvCategory.DEVOPS,
-                secret=True,
-            ),
         )
     )
 
@@ -174,6 +163,7 @@ def build_registry() -> EnvRegistry:
 class LinksEnvironment(RegistryOnlyStackEnvironment):
     """Expose release metadata; Identity's hooks issue the generated bindings."""
 
+    secret_scope_selectors = ("PLZK_SCHEMA_DATABASE_ID",)
     registry = EnvRegistry(
         variables=tuple(
             variable

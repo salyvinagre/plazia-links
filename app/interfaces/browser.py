@@ -27,6 +27,7 @@ from app.contexts.links.contracts import (
     GetLinkQuery,
     GetPoolQuery,
     GetStatisticsQuery,
+    InvalidLinkError,
     LinkConflictError,
     ListLinksQuery,
     ListPixelsQuery,
@@ -364,7 +365,7 @@ async def create_link(request: Request, session: Session) -> Response:
             session.principal,
             key=str(form.get("idempotency_key", "")),
         )
-    except (ValidationError, LinkConflictError) as exc:
+    except (ValidationError, InvalidLinkError, LinkConflictError) as exc:
         return templates.TemplateResponse(
             request,
             "identity/link_form.html",

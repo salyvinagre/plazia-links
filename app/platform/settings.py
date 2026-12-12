@@ -83,21 +83,6 @@ class WorkerSettings(ServiceSettings):
     delivery_dpop_private_jwk: SecretStr = Field(default=SecretStr(""), exclude=True, repr=False)
     interval: float = Field(default=5, ge=0.1, le=60)
 
-    def validate_runtime(self) -> None:
-        super().validate_runtime()
-        if not all(
-            (
-                self.delivery_origin,
-                self.delivery_consumer_id,
-                self.delivery_business_id,
-                self.delivery_sender,
-                self.delivery_client_id,
-                self.delivery_client_secret.get_secret_value(),
-                self.delivery_dpop_private_jwk.get_secret_value(),
-            )
-        ):
-            raise ValueError("The worker requires a registered Links Delivery machine and sender")
-
 
 class OwnerSettings(RuntimeSettings):
     model_config = SettingsConfigDict(env_prefix="PLZK_SCHEMA_")

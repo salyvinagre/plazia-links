@@ -49,8 +49,6 @@ class ActivationEmailsWorkflow:
                             job.intent,
                             idempotency_key=job.intent.request_ref,
                         )
-                        if receipt.expires_at != job.intent.expires_at:
-                            raise ValueError("Delivery receipt changed the Links intent expiry")
                         await self._queue.bind_delivery(job, receipt.message_id)
                         outcome = "admitted"
                     except Exception as error:

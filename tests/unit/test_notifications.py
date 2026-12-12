@@ -142,11 +142,11 @@ async def test_queue_commits_private_intent_before_returning_claim(monkeypatch, 
     await repository.cleanup()
 
 
-@pytest.mark.parametrize("flush_failure", [False, True])
-async def test_worker_failures_retry_without_exposing_recipient(monkeypatch, caplog, flush_failure):
+@pytest.fixture
+def worker_settings():
     import worker.run as worker
 
-    configured = worker.WorkerSettings(
+    settings = worker.WorkerSettings(
         database_url="postgresql://worker",
         delivery_origin="https://delivery.example",
         delivery_consumer_id=str(DeliveryConsumerId.new()),
@@ -156,9 +156,18 @@ async def test_worker_failures_retry_without_exposing_recipient(monkeypatch, cap
         delivery_client_secret="fixture",
         delivery_dpop_private_jwk=json.dumps(JoseDpopKey.generate().private_jwk()),
     )
-    public = worker.PublicSettings(
+    return settings, worker.PublicSettings(
         public_base_url="https://links.example", issuer="https://id.example"
     )
+
+
+@pytest.mark.parametrize("flush_failure", [False, True])
+async def test_job_failure_closes_telemetry_and_can_be_retried(
+    monkeypatch, caplog, flush_failure, worker_settings
+):
+    import worker.run as worker
+
+    settings, public = worker_settings
     monkeypatch.setattr(worker, "SchemaAuthority", Mock())
     monkeypatch.setattr(worker, "PostgresEventInbox", lambda *args, **kwargs: AsyncMock())
     workflow = AsyncMock()
@@ -169,13 +178,83 @@ async def test_worker_failures_retry_without_exposing_recipient(monkeypatch, cap
         telemetry.force_flush.side_effect = OSError()
     monkeypatch.setattr(worker, "build_telemetry", lambda *args: telemetry)
     monkeypatch.setattr(worker, "PostgresDeliveryQueue", lambda *args, **kwargs: AsyncMock())
-    monkeypatch.setattr(worker.WorkerRuntime, "read_events", AsyncMock())
-    monkeypatch.setattr(
-        worker.asyncio, "sleep", AsyncMock(side_effect=[None, asyncio.CancelledError])
-    )
-    with pytest.raises(OSError if flush_failure else asyncio.CancelledError):
-        await worker.WorkerRuntime(configured, public).run()
-    assert workflow.run_once.await_count == 2
+    with pytest.raises(OSError):
+        await worker.WorkerRuntime(settings, public).run()
+    workflow.run_once.assert_awaited_once()
     telemetry.force_flush.assert_called_once_with()
     telemetry.shutdown.assert_called_once_with()
     assert "subscriber@example.com" not in caplog.text
+
+
+@pytest.mark.parametrize("cleanup", [False, True])
+async def test_job_runs_a_bounded_batch_or_retention(monkeypatch, cleanup, worker_settings):
+    import worker.run as worker
+
+    monkeypatch.setattr(worker, "SchemaAuthority", Mock())
+    monkeypatch.setattr(worker, "build_telemetry", Mock())
+    queue = AsyncMock()
+    workflow = AsyncMock()
+    workflow.run_once.return_value = True
+    monkeypatch.setattr(worker, "PostgresDeliveryQueue", lambda *args, **kwargs: queue)
+    monkeypatch.setattr(worker, "ActivationEmailsWorkflow", lambda *args: workflow)
+    runtime = worker.WorkerRuntime(*worker_settings)
+    await runtime.run(cleanup=cleanup)
+    assert workflow.run_once.await_count == (0 if cleanup else 16)
+    assert queue.cleanup.await_count == int(cleanup)
+
+
+async def test_job_finishes_inflight_attempt_without_claiming_after_deadline(
+    monkeypatch, worker_settings
+):
+    import worker.run as worker
+
+    clock = [0.0]
+    started = asyncio.Event()
+    settled = asyncio.Event()
+    attempts = 0
+
+    async def run_once():
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            started.set()
+            clock[0] = 90.0
+            await settled.wait()
+        return True
+
+    monkeypatch.setattr(worker, "monotonic", lambda: clock[0], raising=False)
+    monkeypatch.setattr(worker, "SchemaAuthority", Mock())
+    monkeypatch.setattr(worker, "build_telemetry", Mock())
+    queue = AsyncMock()
+    workflow = AsyncMock()
+    workflow.run_once.side_effect = run_once
+    monkeypatch.setattr(worker, "PostgresDeliveryQueue", lambda *args, **kwargs: queue)
+    monkeypatch.setattr(worker, "ActivationEmailsWorkflow", lambda *args: workflow)
+    runtime = worker.WorkerRuntime(*worker_settings)
+
+    job = asyncio.create_task(runtime.run())
+    await started.wait()
+    assert not job.done()
+    settled.set()
+    await job
+
+    assert attempts == 1
+
+
+async def test_receipt_reader_stops_without_starting_scheduled_jobs(monkeypatch, worker_settings):
+    import worker.run as worker
+
+    queue, workflow, reader = AsyncMock(), AsyncMock(), AsyncMock()
+    monkeypatch.setattr(worker, "SchemaAuthority", Mock())
+    monkeypatch.setattr(worker, "build_telemetry", Mock())
+    monkeypatch.setattr(worker, "PostgresDeliveryQueue", lambda *args, **kwargs: queue)
+    monkeypatch.setattr(worker, "ActivationEmailsWorkflow", lambda *args: workflow)
+    monkeypatch.setattr(worker, "DeliveryFeedReader", lambda **kwargs: reader)
+    reader.poll.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await worker.WorkerRuntime(*worker_settings).run(read_events=True)
+
+    reader.poll.assert_awaited_once()
+    workflow.run_once.assert_not_awaited()
+    queue.cleanup.assert_not_awaited()

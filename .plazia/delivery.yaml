@@ -16,9 +16,11 @@ delivery:
         image: plazia-links:local
         containerfile: ops/containers/Containerfile
         base_images:
+          PLZ_STEP_CLI_IMAGE: ${PLZ_STEP_CLI_IMAGE:-}
           PLZ_UV_IMAGE: ${PLZ_UV_IMAGE:-}
           PLZ_PYTHON_IMAGE: ${PLZ_PYTHON_IMAGE:-}
         copy:
+        - {source: ../plazia/ops/compose/pki/step-tls.sh, target: step-tls.sh}
         - source: pyproject.toml
           target: plazia-links/pyproject.toml
         - source: uv.lock
@@ -123,7 +125,8 @@ delivery:
           - schema-prepare
           - schema-finish
           - api
-          - worker
+          - activation-email
+          - delivery-reader
           env_name: PLZK_IMAGE
         flyway:
           services:
@@ -137,7 +140,8 @@ delivery:
       - selector: PLZK_CONFIG
         services:
         - api
-        - worker
+        - activation-email
+        - delivery-reader
         - schema-prepare
         - schema-finish
         sources:
@@ -156,10 +160,11 @@ delivery:
         - PLZK_OPENFGA_STORE_ID
         - PLZK_OPENFGA_MODEL_ID
         - PLZK_IDENTITY_CLIENT_SECRET
-        worker:
+        activation-email: &delivery-secrets
         - PLZK_WORKER_DATABASE_URL
         - PLZK_WORKER_DELIVERY_CLIENT_SECRET
         - PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK
+        delivery-reader: *delivery-secrets
       required_env:
       - PLZK_IDENTITY_OWNER_EMAIL
       - PLZK_OPENFGA_URL
@@ -180,10 +185,10 @@ delivery:
           - schema-migrate
           - schema-finish
           - api
-          - worker
+          - activation-email
+          - delivery-reader
         up:
           steps:
-          - kind: secrets_ensure
           - kind: compose
             args:
             - up
@@ -192,6 +197,15 @@ delivery:
             - '{services}'
       preflight:
         compose_health: true
+      operations:
+        links-activation-email:
+          provider: links-activation-email
+          module: tools.jobs
+          units: [runtime]
+        links-subscription-cleanup:
+          provider: links-subscription-cleanup
+          module: tools.jobs
+          units: [runtime]
       hooks:
         links-identity-session:
           provider: identity-session
@@ -239,7 +253,18 @@ delivery:
               path: /health
               status: 200
     environments:
-      id-5:
+      id-8:
+        destinations:
+          local:
+            enabled: true
+            stack:
+              env:
+                PLZK_IDENTITY_ISSUER: https://${PLZK_IDENTITY_DOMAIN:-}
+      production:
+        policy: production
+    policies:
+      preview:
+        kind: preview
         destinations:
           remote:
             enabled: true
@@ -247,18 +272,14 @@ delivery:
         - PLZK_IDENTITY_OWNER_EMAIL
         - PLZK_OPENFGA_URL
         - PLZK_IDENTITY_MACHINE_ISSUERS
-        - PLZ_PKI_ROOT_VOLUME
+        - PLZ_PKI_ROOT_FINGERPRINT
+        - PLZ_PKI_CA_URL
         dependencies: [plazia-postgres-links, identity, sessions]
-      production:
-        policy: production
-    policies:
-      preview:
-        kind: preview
       production:
         kind: production
         configuration:
         - selector: PLZK_CONFIG
-          services: [api, worker, schema-prepare, schema-finish]
+          services: [api, activation-email, delivery-reader, schema-prepare, schema-finish]
           sources:
           - ops/containers/config/runtime.toml
           - ops/containers/config/production.toml
@@ -269,7 +290,7 @@ delivery:
       remote:
         kind: remote-compose
         backend_network: plazia-edge
-        deploy_dir: /var/tmp/plazia-links
+        deploy_dir: /var/tmp/plazia
   dependencies:
     sessions:
       phase: before
@@ -279,7 +300,8 @@ delivery:
         unit: main-sessions
       outputs:
         PLAZIA_SERVICES_NETWORK: PLAZIA_SERVICES_NETWORK
-        PLZ_PKI_ROOT_VOLUME: PLZ_PKI_ROOT_VOLUME
+        PLZ_PKI_ROOT_FINGERPRINT: PLZ_PKI_ROOT_FINGERPRINT
+        PLZ_PKI_CA_URL: PLZ_PKI_CA_URL
       secret_outputs:
         PLZK_REDIS_URL: PLZK_REDIS_URL
     plazia-postgres-links:
@@ -298,6 +320,7 @@ delivery:
         PLZK_SCHEMA_DATABASE_ID: PLZ_POSTGRES_LINKS_DATABASE_ID
     identity:
       repository: ../plazia-identity
+      phase: before
       lifecycle: false
       registries: [domain]
       outputs:
@@ -309,5 +332,4 @@ delivery:
         PLZI_DELIVERY_EVENTS_READ_SCOPE_ID: PLZI_DELIVERY_EVENTS_READ_SCOPE_ID
       secret_outputs:
         PLZK_OPENFGA_STORE_ID: PLZI_AUTHZ_STORE_ID
-        PLZK_OPENFGA_MODEL_ID: PLZI_AUTHZ_MODEL_ID
   tunnels: {}
