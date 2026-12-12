@@ -90,6 +90,11 @@ def test_ordered_deployment_projection_is_consumed_by_each_runtime(
     env = {"RELEASE_ISOLATED": "1"} if environment == "isolated" else {}
     selected = config.resolve(environment=environment, env=env)
     stack = ComposeStackConfig.from_mapping(selected.release.values["stack"], env=env)
+    assert set(stack.unit_required_env["runtime"]) == {
+        "PLZK_WORKER_DELIVERY_ORIGIN",
+        "PLZK_WORKER_DELIVERY_CONSUMER_ID",
+        "PLZK_WORKER_DELIVERY_SENDER",
+    }
     configurations = ReleaseConfiguration.from_sequence(
         selected.release.values["configuration"],
         env={},

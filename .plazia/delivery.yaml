@@ -168,9 +168,6 @@ delivery:
       required_env:
       - PLZK_IDENTITY_OWNER_EMAIL
       - PLZK_OPENFGA_URL
-      - PLZK_WORKER_DELIVERY_ORIGIN
-      - PLZK_WORKER_DELIVERY_CONSUMER_ID
-      - PLZK_WORKER_DELIVERY_SENDER
       stack:
         overlays: [release]
         networks:
@@ -187,6 +184,11 @@ delivery:
           - api
           - activation-email
           - delivery-reader
+        unit_required_env:
+          runtime:
+          - PLZK_WORKER_DELIVERY_ORIGIN
+          - PLZK_WORKER_DELIVERY_CONSUMER_ID
+          - PLZK_WORKER_DELIVERY_SENDER
         up:
           steps:
           - kind: compose
