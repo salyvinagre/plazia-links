@@ -32,9 +32,18 @@ Set extra trusted issuer origins in `[identity].machine_issuers` or
 application subjects can use those issuers.
 
 The owner may configure `private_clients` through `--private-client`. Listed
-clients must create high-entropy `client_private` resources. Private access
+clients must create `client_private` resources. High entropy is the default.
+Only a private pool may request `human` codes. These eight-character codes
+can be assigned once to a destination. Deleting a link permanently retires
+its human-readable code. Private access
 requires the same verified issuer, organization and client ID at execution
 and on replay. See the [V7 cutover](DEPLOYMENT.md#schema-and-v7-cutover).
+
+Public waiting pages follow the browser language in Spanish or English.
+Set `PLZK_IDENTITY_WAITING_TITLE_ES` or `PLZK_IDENTITY_WAITING_TITLE_EN`
+to customize the heading. The page checks the public address every ten
+seconds, including after an email subscription. Activation emails contain
+only the public address.
 
 ## Deployment ownership
 

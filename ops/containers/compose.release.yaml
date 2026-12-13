@@ -11,6 +11,7 @@ services:
     environment:
       PLZ_PKI_CA_URL: ${PLZ_PKI_CA_URL:?CA binding required}
       PLZ_PKI_ROOT_FINGERPRINT: ${PLZ_PKI_ROOT_FINGERPRINT:?CA root fingerprint required}
+      PLZK_IDENTITY_WAITING_TITLE_ES:
       PLZK_IDENTITY_MACHINE_ISSUERS: ${PLZK_IDENTITY_MACHINE_ISSUERS:-[]}
     networks: [postgres, plazia-edge, plazia-services]
   activation-email:

@@ -10,3 +10,4 @@ class EmailJobDto:
     attempts: int
     traceparent: str | None = None
     tracestate: str | None = None
+    language: str = "en"

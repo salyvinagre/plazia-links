@@ -29,7 +29,8 @@ Flyway validation and a catalog check. `make schema-check` only verifies.
 Startup verifies the full packaged history, grants, security functions and
 deletion cascades. Add a forward migration for changes to applied SQL.
 
-Upgrade a verified V1–V6 schema before starting this revision. Stop prior
+V8 adds the human-readable pool profile. Apply it before using this
+profile. Upgrade a verified V1–V7 schema before starting this revision. Stop prior
 Links writers and Printer workers. Configure extra trusted issuer origins in
 `[identity].machine_issuers`, use `--private-client` to configure the privacy
 policy and configure Printer through its `[[access.credentials]]` block.

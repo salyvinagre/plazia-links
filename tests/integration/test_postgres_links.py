@@ -67,7 +67,7 @@ def postgres_urls() -> _DatabaseUrls:
             "must point to the isolated Flyway-migrated PostgreSQL 18 database"
         )
     urls = _DatabaseUrls(app=values[0], worker=values[1], owner=values[2])  # type: ignore[arg-type]
-    assert SchemaAuthority(urls.owner).check().revision == "7"
+    assert SchemaAuthority(urls.owner).check().revision == "8"
     return urls
 
 
@@ -196,8 +196,8 @@ async def test_activation_outbox_is_atomic_private_and_tenant_scoped(
             assert link.destination_url is None
             assert link.pool_id == pool.id
 
-            await scope.links.subscribe(link.id, email)
-            await scope.links.subscribe(link.id, email)
+            await scope.links.subscribe(link.id, email, "es")
+            await scope.links.subscribe(link.id, email, "es")
 
         async with database.scope(None, readonly=True) as scope:
             public_link = await scope.links.public(code)
@@ -232,6 +232,10 @@ async def test_activation_outbox_is_atomic_private_and_tenant_scoped(
 
         jobs = await _ready_emails(postgres_urls.worker, organization_id, link.id)
         assert jobs == ((str(email), patch.destination_url, 0),)
+        from app.contexts.links.adapters.repositories.sql.notifications import PostgresDeliveryQueue
+
+        async with PostgresDeliveryQueue(postgres_urls.worker).claim() as lease:
+            assert lease.job and lease.job.email == str(email) and lease.job.language == "es"
         assert await _api_pii_privileges(postgres_urls.app, organization_id) == (False, False)
 
         async with database.scope(other_organization_id, readonly=True) as scope:

@@ -208,6 +208,12 @@ async def test_rate_admission_atomic_and_unavailable(application, monkeypatch):
         assert "spoofed" not in redis.eval.await_args.args[2]
         redis.eval.side_effect = RedisError()
         assert (await client.get("/login")).status_code == 503
+        base = application.state.access.config.public_base_url.rstrip("/")
+        response = await client.get(
+            base + "/K7MP3XN8", headers={"Accept": "text/html", "Accept-Language": "es"}
+        )
+        assert response.status_code == 503 and "Volver a intentar" in response.text
+        assert 'href="/K7MP3XN8"' in response.text and "waiting-link" not in response.text
         redis.eval.side_effect = None
         redis.eval.return_value = [1, 60]
         assert (await client.get("/")).status_code == 303

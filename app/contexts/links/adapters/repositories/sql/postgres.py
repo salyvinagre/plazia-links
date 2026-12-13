@@ -502,10 +502,12 @@ class PostgresLinkRepository:
             is_active=row[3],
         )
 
-    async def subscribe(self, link_id: LinkId, email: NormalizedEmail) -> None:
+    async def subscribe(
+        self, link_id: LinkId, email: NormalizedEmail, language: str = "en"
+    ) -> None:
         cursor = await self._connection.execute(
-            "SELECT links.subscribe_reserved_link(%s, %s)",
-            (link_id.uuid, str(email)),
+            "SELECT links.subscribe_reserved_link(%s, %s, %s)",
+            (link_id.uuid, str(email), language),
         )
         state = (await cursor.fetchone())[0]
         if state == "disabled":

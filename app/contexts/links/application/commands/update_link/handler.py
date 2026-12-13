@@ -28,13 +28,14 @@ class UpdateLinkHandler:
             command.actor.client_id in organization.private_clients
             and "destination_url" in command.patch.fields
             and (
-                previous.entropy is not Entropy.high
+                previous.entropy not in (Entropy.high, Entropy.human)
                 or previous.visibility is not Visibility.client_private
             )
         ):
-            raise InvalidLinkError(
-                "Private client activation requires a high-entropy private reservation"
-            )
+            raise InvalidLinkError("Private client activation requires a private reservation")
+        if previous.entropy is Entropy.human and command.patch.destination_url is not None:
+            if previous.destination_url not in (None, command.patch.destination_url):
+                raise InvalidLinkError("A human-readable reservation cannot be reassigned")
         activating = previous.destination_url is None and "destination_url" in command.patch.fields
         if activating and (
             command.patch.is_active is False

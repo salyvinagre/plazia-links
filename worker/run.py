@@ -27,7 +27,10 @@ class WorkerRuntime:
         transport = self.transport(settings)
         self._telemetry = build_telemetry(settings, "worker")
         self._workflow = ActivationEmailsWorkflow(
-            self._queue, transport, origin.public_base_url, self._telemetry
+            self._queue,
+            transport,
+            origin.public_base_url,
+            self._telemetry,
         )
 
     @staticmethod

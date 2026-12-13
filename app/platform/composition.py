@@ -192,7 +192,7 @@ class ScopedCommandHandler:
                 saved.value, (LinkDto, PoolDto)
             ):
                 if (
-                    saved.value.entropy != Entropy.high
+                    saved.value.entropy not in (Entropy.high, Entropy.human)
                     or saved.value.visibility != Visibility.client_private
                 ):
                     raise InvalidLinkError("Earlier receipt does not satisfy private client policy")

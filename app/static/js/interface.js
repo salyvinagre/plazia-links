@@ -82,6 +82,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("htmx:beforeSwap", (event) => {
+  if (event.detail.xhr.status === 204) return;
   if (!event.detail.xhr.getResponseHeader("Content-Type")?.includes("text/html")) {
     event.detail.shouldSwap = false;
     event.detail.isError = true;
@@ -89,7 +90,12 @@ document.addEventListener("htmx:beforeSwap", (event) => {
 });
 
 for (const event of ["htmx:responseError", "htmx:sendError", "htmx:timeout"]) {
-  document.addEventListener(event, () => {
+  document.addEventListener(event, (request) => {
+    if (request.detail.elt?.id === "waiting-link") {
+      const delay = document.getElementById("waiting-delay");
+      if (delay) delay.hidden = false;
+      return;
+    }
     const alert = document.getElementById("request-error");
     if (alert) alert.hidden = false;
   });
@@ -110,5 +116,22 @@ document.addEventListener("click", async (event) => {
     field.focus();
     field.select();
     status.textContent = "Select and copy the embed code.";
+  }
+});
+
+// Keep form input and subscription confirmation intact during long waits.
+const waitingSince = Date.now();
+let nextCheck = 0;
+document.addEventListener("htmx:beforeRequest", (event) => {
+  if (event.detail.elt?.id !== "waiting-link") return;
+  const now = Date.now();
+  if (document.hidden || now < nextCheck) {
+    event.preventDefault();
+    return;
+  }
+  if (now - waitingSince >= 60000) {
+    const delay = document.getElementById("waiting-delay");
+    if (delay) delay.hidden = false;
+    nextCheck = now + (now - waitingSince >= 300000 ? 59000 : 29000);
   }
 });

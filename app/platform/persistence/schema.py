@@ -258,6 +258,8 @@ class SchemaAuthority:
         expected_tables = _EXPECTED_TABLES | (_STATISTICS_TABLES if statistics else set())
         if pixels:
             expected_tables |= {"links.pixels"}
+        if int(revision) >= 8:
+            expected_tables |= {"links.allocated_codes"}
         if tables != expected_tables:
             raise SchemaError("Links table catalog differs from the packaged migrations")
 
@@ -525,7 +527,7 @@ class SchemaAuthority:
         statistics: bool,
         pixels: bool = False,
         app: str | None = None,
-        revision: int = 7,
+        revision: int = 8,
     ) -> dict[tuple[str, str], tuple[object, ...]]:
         tenant = "(organization_id = platform.current_organization_id())"
         values: dict[tuple[str, str], tuple[object, ...]] = {

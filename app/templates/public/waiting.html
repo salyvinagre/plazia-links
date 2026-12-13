@@ -1,41 +1,59 @@
 {% extends "identity/base.html" %}
-{% block title %}{{ 'Link ready' if result == 'active' else 'You’re on the list' if result == 'waiting' else 'Link coming soon' }} · Plazia Links{% endblock %}
+{% set es = locale == 'es' %}
+{% set heading = ('Tu enlace está listo' if es else 'This link is ready') if result == 'active' else ('Te avisaremos por correo' if es else 'You’re on the list') if result == 'waiting' else title %}
+{% if result == 'unavailable' %}{% set heading = 'Este enlace no está disponible' if es else 'This link is unavailable' %}{% endif %}
+{% if result == 'retry' %}{% set heading = 'No podemos abrir el enlace ahora' if es else 'We can’t open the link right now' %}{% endif %}
+{% block title %}{{ heading }} · Plazia Links{% endblock %}
 {% block main_class %}flex items-start sm:items-center{% endblock %}
 {% block push_url %}false{% endblock %}
 {% block brand %}
 <div class="brand"><img src="/static/brand/links-color.svg" alt="Plazia Links" width="179" height="98"></div>
 {% endblock %}
 {% block content %}
+{% if result not in ('unavailable', 'retry') %}
+<div id="waiting-link" hx-get="/{{ short_code }}" hx-trigger="every 10s" hx-swap="none" hx-push-url="false"></div>
+{% endif %}
 <section class="mx-auto my-3 w-full max-w-[520px] sm:my-6">
+  {% if result in ('unavailable', 'retry') %}
+  <h1>{{ heading }}</h1>
+  {% if result == 'retry' %}
+  <p>{{ 'Espera un momento y vuelve a intentarlo.' if es else 'Please wait a moment and try again.' }}</p>
+  <a class="btn btn-primary" hx-boost="false" href="/{{ short_code|urlencode }}">{{ 'Volver a intentar' if es else 'Try again' }}</a>
+  {% else %}
+  <p>{{ 'Comprueba la dirección o pide ayuda a quien te envió el enlace.' if es else 'Check the address or contact the person who sent the link.' }}</p>
+  {% endif %}
+  {% else %}
   <span class="mb-6 inline-block rounded-md border border-base-300 bg-base-100 px-2.5 py-1 text-sm break-words text-muted">/{{ short_code }}</span>
   {% if result == 'active' %}
   <div class="card border border-base-300 bg-base-100 p-7 sm:p-8">
-    <p class="eyebrow">Ready to open</p>
-    <h1>This link is ready</h1>
-    <p class="text-muted">The owner has added a destination. You can open it now.</p>
-    <a class="btn btn-primary" href="/{{ short_code }}" hx-boost="false">Open link</a>
+    <p class="eyebrow">{{ 'Todo listo' if locale == 'es' else 'Ready to open' }}</p>
+    <h1>{{ heading }}</h1>
+    <p class="text-muted">{{ 'Ya puedes abrir el enlace.' if locale == 'es' else 'The owner has added a destination. You can open it now.' }}</p>
+    <a class="btn btn-primary" href="/{{ short_code }}" hx-boost="false">{{ 'Abrir enlace' if locale == 'es' else 'Open link' }}</a>
   </div>
   {% elif result == 'waiting' %}
   <div class="card border border-base-300 bg-base-100 p-7 sm:p-8">
-    <p class="eyebrow">Email notification saved</p>
-    <h1>You’re on the list</h1>
-    <p class="text-muted">We’ll email you when this link becomes active.</p>
-    <p class="hint">You’ll receive one activation email for this link.</p>
+    <p class="eyebrow">{{ 'Aviso guardado' if locale == 'es' else 'Email notification saved' }}</p>
+    <h1>{{ heading }}</h1>
+    <p class="text-muted">{{ 'Puedes cerrar esta página. Recibirás un único aviso cuando el enlace esté disponible.' if locale == 'es' else 'We’ll email you when this link becomes active.' }}</p>
+    <p class="hint">{{ 'Si esperas aquí, el enlace se abrirá automáticamente.' if locale == 'es' else 'You’ll receive one activation email for this link.' }}</p>
   </div>
   {% else %}
-  <h1>This link is coming soon</h1>
-  <p class="mb-7 text-muted">The owner hasn’t added a destination yet. Leave your email and we’ll let you know when it’s ready.</p>
+  <h1>{{ heading }}</h1>
+  <p class="mb-7 text-muted">{{ 'Esta página se actualizará automáticamente. Si prefieres cerrar la ventana, te avisamos por correo en cuanto puedas abrir el enlace.' if es else 'This page will open automatically when ready. Leave your email if you prefer to come back later.' }}</p>
   {% if error %}
-  <p class="alert mb-4 border border-base-300 bg-base-100 text-sm" role="alert">{{ error }}</p>
+  <p class="alert mb-4 border border-base-300 bg-base-100 text-sm" role="alert">{{ 'Introduce una dirección de correo válida.' if es else 'Enter a valid email address.' }}</p>
   {% endif %}
   <form class="card border border-base-300 bg-base-100 p-5 sm:p-7" hx-disabled-elt="find button"
         method="post" action="/{{ short_code }}/subscriptions">
-    <label for="email">Email address</label>
+    <label for="email">{{ 'Correo electrónico' if locale == 'es' else 'Email address' }}</label>
     <input class="input w-full placeholder:text-muted placeholder:opacity-100" id="email" name="email" type="email" autocomplete="email"
-           maxlength="320" required placeholder="you@example.com" aria-describedby="email-hint">
-    <p class="hint" id="email-hint">One activation email. We won’t add you to a marketing list.</p>
-    <button class="btn btn-primary mt-7 w-full" type="submit">Notify me</button>
+           value="{{ email }}" maxlength="320" required placeholder="{{ 'tu@ejemplo.es' if locale == 'es' else 'you@example.com' }}" aria-describedby="email-hint">
+    <p class="hint" id="email-hint">{{ 'Solo recibirás un aviso. No te enviaremos publicidad.' if locale == 'es' else 'One activation email. We won’t add you to a marketing list.' }}</p>
+    <button class="btn btn-primary mt-7 w-full" type="submit">{{ 'Avísame' if locale == 'es' else 'Notify me' }}</button>
   </form>
+  {% endif %}
+  <p hidden id="waiting-delay" role="status" class="mt-4 text-sm text-muted">{{ 'Está tardando más de lo habitual. Conserva el enlace para volver más tarde. Seguiremos comprobándolo mientras tengas esta página abierta.' if es else 'This is taking longer than usual. Save the link to return later. We’ll keep checking while this page is open.' }}</p>
   {% endif %}
 </section>
 {% endblock %}

@@ -44,7 +44,7 @@ class PostgresDeliveryQueue:
         async with PostgresConnectionContext.open(self._url) as connection:
             async with connection.transaction():
                 cursor = await connection.execute("""SELECT j.id,s.email,l.short_code,j.attempts,
-                    j.traceparent,j.tracestate
+                    j.traceparent,j.tracestate,s.language
                     FROM platform.activation_emails j
                     JOIN links.subscriptions s ON s.id=j.subscription_id
                     JOIN links.links l ON l.id=j.link_id

@@ -246,7 +246,8 @@ class MemoryRepository:
                 return PublicLinkDto(row.id, row.short_code, row.destination_url, row.is_active)
         raise LinkNotFoundError
 
-    async def subscribe(self, link_id, email):
+    async def subscribe(self, link_id, email, language="en"):
+        self.language = language
         self.subscriptions.add((link_id, str(email)))
 
     async def ready_subscriptions(self, organization_id, link_id, context=None):

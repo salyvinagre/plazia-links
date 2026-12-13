@@ -39,11 +39,14 @@ class ActivationEmailsWorkflow:
             url = f"{self._origin}/{job.short_code}"
             notification = SentEmailNotification(
                 recipient=job.email,
-                subject="Your link is ready",
+                subject="Tu enlace está listo" if job.language == "es" else "Your link is ready",
                 template="links.activation",
                 variables={"short_url": url},
                 text_body=(
-                    f"The link you asked about is now active.\n\nOpen it here: {url}\n\n"
+                    f"Ya puedes abrir el enlace que solicitaste en Plazia Links.\n\n{url}\n\n"
+                    "Para abrirlo, usa el mismo navegador en el que pediste el aviso."
+                    if job.language == "es"
+                    else f"The link you asked about is now active.\n\nOpen it here: {url}\n\n"
                     "You requested this one-time activation email on Plazia Links."
                 ),
             )

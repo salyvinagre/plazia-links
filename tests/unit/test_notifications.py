@@ -32,8 +32,11 @@ class Queue:
             raise
 
 
-async def test_success_and_failure_are_acknowledged_only_after_transport():
-    lease = Lease(EmailJobDto(uuid7(), "subscriber@example.com", "reserved", 0))
+@pytest.mark.parametrize(
+    ("language", "subject"), [("es", "Tu enlace está listo"), ("en", "Your link is ready")]
+)
+async def test_success_and_failure_are_acknowledged_only_after_transport(language, subject):
+    lease = Lease(EmailJobDto(uuid7(), "subscriber@example.com", "reserved", 0, language=language))
     queue = Queue(lease)
     smtp = AsyncMock()
     workflow = ActivationEmailsWorkflow(queue, smtp, "https://links.example")
@@ -42,6 +45,11 @@ async def test_success_and_failure_are_acknowledged_only_after_transport():
     lease.fail.assert_not_awaited()
     payload = smtp.send.await_args.args[0]
     assert payload.variables["short_url"] == "https://links.example/reserved"
+    assert payload.subject == subject
+    assert (
+        payload.text_body.count("https://") == 1
+        and payload.variables["short_url"] in payload.text_body
+    )
     assert payload.recipient == "subscriber@example.com" and payload.html_body is None
     lease.complete.reset_mock()
     smtp.send.side_effect = OSError("temporary")

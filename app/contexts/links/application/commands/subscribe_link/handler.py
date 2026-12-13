@@ -19,5 +19,5 @@ class SubscribeLinkHandler:
             raise LinkDisabledError
         if link.destination_url is not None:
             return "active"
-        await self._repository.subscribe(link.id, command.email)
+        await self._repository.subscribe(link.id, command.email, command.language)
         return "waiting"

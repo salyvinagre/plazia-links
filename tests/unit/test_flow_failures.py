@@ -17,6 +17,55 @@ async def reserved(client, issuer):
     return pool.json(), result.json()["items"][0]
 
 
+async def test_waiting_page_polls_the_public_url_without_resubscribing(
+    application, identity_client, issuer, identity_db
+):
+    application.state.access.config.waiting_title_es = "Estamos preparando tu compra"
+    _, link = await reserved(identity_client, issuer)
+    path = "/" + link["short_code"]
+    language = {"Accept-Language": "es-ES,es;q=0.9,en;q=0.5"}
+    poll = {"HX-Trigger": "waiting-link"}
+    waiting = await identity_client.get(path, headers=language)
+    assert 'lang="es"' in waiting.text and "Estamos preparando tu compra" in waiting.text
+    assert f'hx-get="{path}"' in waiting.text
+    assert "hx-redirect" not in (await identity_client.get(path, headers=poll)).headers
+    subscribed = await identity_client.post(
+        path + "/subscriptions", headers=language, data={"email": "visitor@example.com"}
+    )
+    assert "Te avisaremos por correo" in subscribed.text
+    assert f'hx-get="{path}"' in subscribed.text and "visitor@example.com" not in subscribed.text
+    destination = "https://portal.example/verify/booking"
+    await identity_client.patch(
+        "/api/v1/links/" + link["id"],
+        headers=bearer(issuer),
+        json={"destination_url": destination},
+    )
+    for _ in range(2):
+        ready = await identity_client.get(path, headers=poll)
+        assert ready.status_code == 204 and ready.headers["hx-redirect"] == path
+    assert (await identity_client.get(path)).headers["location"] == destination
+    assert identity_db.language == "es"
+    assert len(identity_db.subscriptions) == len(identity_db.jobs) == 1
+
+
+async def test_waiting_ends_with_the_same_page_for_missing_and_disabled(identity_client, issuer):
+    _, link = await reserved(identity_client, issuer)
+    path = "/" + link["short_code"]
+    await identity_client.patch(
+        "/api/v1/links/" + link["id"], headers=bearer(issuer), json={"is_active": False}
+    )
+    for target in (path, "/K7MP3XN8", "/x"):
+        end = await identity_client.get(
+            target, headers={"Accept": "text/html", "Accept-Language": "es"}
+        )
+        assert end.status_code == 404 and "Este enlace no está disponible" in end.text
+        assert "waiting-link" not in end.text and "/subscriptions" not in end.text
+    poll = await identity_client.get(
+        path, headers={"HX-Request": "true", "HX-Trigger": "waiting-link"}
+    )
+    assert poll.status_code == 204 and poll.headers["hx-redirect"] == path
+
+
 async def test_failed_commit_never_acknowledges_or_leaves_pool_rows(
     identity_client, issuer, database, identity_db
 ):

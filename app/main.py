@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from shared_http import PageTokenError
 from shared_http.fastapi import ApiErrorResponse, ApiResponse, install_linked
@@ -29,6 +29,7 @@ from app.interfaces.browser import router as browser_router
 from app.interfaces.middleware.rate_limiter import setup_rate_limiter
 from app.interfaces.middleware.request_id import RequestIDMiddleware
 from app.interfaces.middleware.security_headers import SecurityHeadersMiddleware
+from app.interfaces.public import public_failure
 from app.interfaces.public import router as public_router
 from app.platform.access import AccessRuntime
 from app.platform.composition import Container
@@ -44,7 +45,7 @@ class HealthResponse(ApiResponse):
     status: Literal["ok"] = "ok"
 
 
-async def error_response(request: Request, exc: Exception) -> JSONResponse:
+async def error_response(request: Request, exc: Exception) -> Response:
     headers = {"Cache-Control": "no-store"}
     if isinstance(exc, HTTPException):
         status = exc.status_code
@@ -90,6 +91,8 @@ async def error_response(request: Request, exc: Exception) -> JSONResponse:
                 "error_type": type(exc).__name__,
             },
         )
+    if page := public_failure(request, status):
+        return page
     messages = {
         400: "The request context is invalid.",
         401: "Authentication is required.",
