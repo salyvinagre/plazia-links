@@ -29,7 +29,9 @@ Flyway validation and a catalog check. `make schema-check` only verifies.
 Startup verifies the full packaged history, grants, security functions and
 deletion cascades. Add a forward migration for changes to applied SQL.
 
-Upgrade a verified V1–V7 schema before starting this revision. Stop prior
+V8 adds human-readable codes and the subscriber language. Apply V9 to a
+verified upstream schema through V8. Use a fresh database for previews that
+already installed the earlier Delivery-only V8. Stop prior
 Links writers and Printer workers. Configure extra trusted issuer origins in
 `[identity].machine_issuers`, use `--private-client` to configure the privacy
 policy and configure Printer through its `[[access.credentials]]` block.
@@ -37,7 +39,7 @@ Keep the registered client IDs and secret contents. V7 adopts
 `private_clients` and `client_private` vocabulary and migrates live receipt
 fingerprints and snapshots atomically. Unrecognized live fingerprints abort the
 upgrade. Codes, ownership, receipt keys and the original seven-day replay expiry
-are retained. V8 adds the activation intent, Delivery receipt projection and
+are retained. V9 adds the activation intent, Delivery receipt projection and
 reader inbox. Restart both owners on matching revisions after verification.
 
 ```sh

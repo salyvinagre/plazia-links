@@ -28,8 +28,8 @@ from tests.unit.test_notifications import postgres_queue
 @pytest.mark.slow
 async def test_claims_recovery_bounded_retries_and_runtime_roles(postgres_urls):
     urls = postgres_urls
-    assert SchemaAuthority(urls.app).check(runtime="app").revision == "8"
-    assert SchemaAuthority(urls.worker).check(runtime="worker").revision == "8"
+    assert SchemaAuthority(urls.app).check(runtime="app").revision == "9"
+    assert SchemaAuthority(urls.worker).check(runtime="worker").revision == "9"
     with pytest.raises(SchemaError, match="dedicated role"):
         SchemaAuthority(urls.owner).check(runtime="app")
     org = OrganizationId.new()

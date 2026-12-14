@@ -242,7 +242,7 @@ class SchemaAuthority:
         revision = str(history[-1][0])
         statistics = int(revision) >= 3
         pixels = int(revision) >= 5
-        delivery_tables = _DELIVERY_TABLES if int(revision) >= 8 else set()
+        delivery_tables = _DELIVERY_TABLES if int(revision) >= 9 else set()
         schemas = self._owned_schemas(connection)
         if schemas != frozenset((*_OWNED_SCHEMAS, _MIGRATION_SCHEMA)):
             raise SchemaError("Links PostgreSQL schemas are incomplete")
@@ -264,6 +264,8 @@ class SchemaAuthority:
         )
         if pixels:
             expected_tables |= {"links.pixels"}
+        if int(revision) >= 8:
+            expected_tables |= {"links.allocated_codes"}
         if tables != expected_tables:
             raise SchemaError("Links table catalog differs from the packaged migrations")
 
@@ -538,7 +540,7 @@ class SchemaAuthority:
         statistics: bool,
         pixels: bool = False,
         app: str | None = None,
-        revision: int = 7,
+        revision: int = 9,
     ) -> dict[tuple[str, str], tuple[object, ...]]:
         tenant = "(organization_id = platform.current_organization_id())"
         values: dict[tuple[str, str], tuple[object, ...]] = {
@@ -595,7 +597,7 @@ class SchemaAuthority:
                 ),
             }
         )
-        if revision >= 8:
+        if revision >= 9:
             for table in _DELIVERY_TABLES:
                 name = table.removeprefix("platform.") + "_worker"
                 values[table, name] = ("*", True, role, "true", "true")

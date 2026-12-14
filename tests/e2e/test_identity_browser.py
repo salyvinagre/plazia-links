@@ -158,6 +158,7 @@ def test_reserve_subscribe_activate_and_delivery(live_application):
     page.screenshot(path=str(screenshot / "pool-container-desktop.png"), full_page=True)
     visitor_context = browser.new_context(viewport={"width": 390, "height": 844})
     visitor = visitor_context.new_page()
+    visitor.route("https://example.com/ready", lambda route: route.fulfill(body="Ready"))
     visitor.goto(base + "/" + code)
     expect(visitor.get_by_role("heading", name="This link is coming soon")).to_be_visible()
     visitor.screenshot(path=str(screenshot / "waiting-container-mobile.png"), full_page=True)
@@ -172,11 +173,15 @@ def test_reserve_subscribe_activate_and_delivery(live_application):
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.screenshot(path=str(screenshot / f"activation-container-{width}.png"), full_page=True)
     page.set_viewport_size({"width": 1280, "height": 900})
-    page.get_by_role("button", name="Save changes").click()
+    with visitor.expect_request("https://example.com/ready", timeout=25000) as navigation:
+        page.get_by_role("button", name="Save changes").click()
     expect(page.get_by_role("heading", name="Links", exact=True)).to_be_visible()
+    assert navigation.value.is_navigation_request()
+    redirect = navigation.value.redirected_from
+    assert redirect and redirect.url == base + "/" + code
+    response = redirect.response()
     assert (
-        httpx2.get(base + "/" + code, follow_redirects=False).headers["location"]
-        == "https://example.com/ready"
+        response and response.status == 307 and response.headers["location"] == navigation.value.url
     )
     queue = PostgresDeliveryQueue(
         os.environ["POSTGRES_WORKER_TEST_URL"],

@@ -35,7 +35,7 @@ class PostgresDeliveryQueue:
         async with PostgresConnectionContext.open(self._url) as connection:
             async with connection.transaction():
                 query = await connection.execute("""SELECT j.id,s.email,l.short_code,j.attempts,
-                    j.traceparent,j.tracestate,j.delivery_intent,j.created_at
+                    j.traceparent,j.tracestate,j.delivery_intent,j.created_at,s.language
                     FROM platform.activation_emails j
                     JOIN links.subscriptions s ON s.id=j.subscription_id
                     JOIN links.links l ON l.id=j.link_id
@@ -46,9 +46,19 @@ class PostgresDeliveryQueue:
                 row = await query.fetchone()
                 if row is None:
                     return None
-                job_id, email, code, attempts, traceparent, tracestate, payload, created_at = row
+                (
+                    job_id,
+                    email,
+                    code,
+                    attempts,
+                    traceparent,
+                    tracestate,
+                    payload,
+                    created_at,
+                    language,
+                ) = row
                 intent = (
-                    self._intent(job_id, email, code, created_at)
+                    self._intent(job_id, email, code, created_at, language)
                     if payload is None
                     else SubmitEmailMessageRequest.model_validate(payload)
                 )
@@ -62,7 +72,7 @@ class PostgresDeliveryQueue:
         return EmailJobDto(job_id, intent, attempts + 1, traceparent, tracestate)
 
     def _intent(
-        self, job_id: UUID, email: str, code: str, created_at: datetime
+        self, job_id: UUID, email: str, code: str, created_at: datetime, language: str
     ) -> SubmitEmailMessageRequest:
         url = f"{self._origin}/{code}"
         expires = created_at + timedelta(days=1)
@@ -72,9 +82,12 @@ class PostgresDeliveryQueue:
             purpose="links.activation",
             recipient=email,
             channel=self._channel,
-            subject="Your link is ready",
+            subject="Tu enlace está listo" if language == "es" else "Your link is ready",
             text_body=(
-                f"The link you asked about is now active.\n\nOpen it here: {url}\n\n"
+                f"Ya puedes abrir el enlace que solicitaste en Plazia Links.\n\n{url}\n\n"
+                "Para abrirlo, usa el mismo navegador en el que pediste el aviso."
+                if language == "es"
+                else f"The link you asked about is now active.\n\nOpen it here: {url}\n\n"
                 "You requested this one-time activation email on Plazia Links."
             ),
             expires_at=expires.replace(microsecond=expires.microsecond // 1000 * 1000),

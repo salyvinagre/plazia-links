@@ -232,18 +232,13 @@ def run():
                 "VALUES (%s,%s,%s)",
                 (organization.uuid, link, subscription),
             )
-        subprocess.run(
-            ["make", "flyway-migrate"],
-            cwd=ROOT,
-            env=env | {"FLYWAY_NETWORK_ARGS": migration_args + " -e FLYWAY_TARGET=2"},
-            check=True,
-        )
-        subprocess.run(
-            ["make", "flyway-migrate"],
-            cwd=ROOT,
-            env=env | {"FLYWAY_NETWORK_ARGS": migration_args + " -e FLYWAY_TARGET=4"},
-            check=True,
-        )
+        for target in (2, 4, 8):
+            subprocess.run(
+                ["make", "flyway-migrate"],
+                cwd=ROOT,
+                env=env | {"FLYWAY_NETWORK_ARGS": f"{migration_args} -e FLYWAY_TARGET={target}"},
+                check=True,
+            )
         with psycopg.connect(owner) as connection:
             connection.execute("SELECT links.record_visit(%s,'upgrade1','waiting')", (link,))
         subprocess.run(["make", "migrate"], cwd=ROOT, env=env, check=True)

@@ -28,11 +28,11 @@ def postgres_queue(url="postgresql://worker"):
     )
 
 
-def job(attempts=1, parent=None):
+def job(attempts=1, parent=None, language="en"):
     repository, identifier = postgres_queue(), uuid7()
     return EmailJobDto(
         identifier,
-        repository._intent(identifier, "private@example.com", "private-code", NOW),
+        repository._intent(identifier, "private@example.com", "private-code", NOW, language),
         attempts,
         parent,
     )
@@ -49,8 +49,11 @@ def receipt(job):
     )
 
 
-async def test_admission_binds_id_but_does_not_set_sent():
-    work = job()
+@pytest.mark.parametrize(
+    ("language", "subject"), [("es", "Tu enlace está listo"), ("en", "Your link is ready")]
+)
+async def test_admission_binds_id_but_does_not_set_sent(language, subject):
+    work = job(language=language)
     queue = AsyncMock()
     queue.claim.return_value = work
     client = AsyncMock()
@@ -60,6 +63,8 @@ async def test_admission_binds_id_but_does_not_set_sent():
         work.intent, idempotency_key=work.intent.request_ref
     )
     queue.bind_delivery.assert_awaited_once_with(work, "message")
+    assert work.intent.subject == subject
+    assert work.intent.text_body.count("https://") == 1
     assert "https://links.example/private-code" in work.intent.text_body
     assert work.intent.html_body is None
 
@@ -120,6 +125,7 @@ async def test_queue_commits_private_intent_before_returning_claim(monkeypatch, 
         None,
         payload,
         NOW,
+        "es",
     )
     conn.execute.return_value = cursor
 
@@ -138,6 +144,7 @@ async def test_queue_commits_private_intent_before_returning_claim(monkeypatch, 
         claimed.intent == original.intent
         if prepared
         else claimed.intent.recipient == "updated@example.test"
+        and claimed.intent.subject == "Tu enlace está listo"
     )
     await repository.cleanup()
 

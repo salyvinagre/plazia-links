@@ -40,6 +40,7 @@ class Entropy(StrEnum):
     low = "low"
     medium = "medium"
     high = "high"
+    human = "human"
 
 
 class Visibility(StrEnum):
@@ -63,7 +64,9 @@ class LinkPolicy:
             raise InvalidLinkError("Client links must remain private")
         required = private_required or selected is Visibility.client_private
         level = entropy or (Entropy.high if required else Entropy.low)
-        if required and level is not Entropy.high:
+        if level is Entropy.human and not private_required:
+            raise InvalidLinkError("Human-readable pools require a private client")
+        if required and level not in (Entropy.high, Entropy.human):
             raise InvalidLinkError("Client-private links require high entropy")
         return cls(level, selected)
 
@@ -141,6 +144,8 @@ class PublicCode(FieldNormalizer):
 
     @classmethod
     def generate(cls, entropy: Entropy = Entropy.low) -> str:
+        if entropy is Entropy.human:
+            return "".join(secrets.choice("23456789ABCDEFGHJKLMNPQRSTUVWXYZ") for _ in range(8))
         while True:
             candidate = secrets.token_urlsafe(
                 {Entropy.low: 6, Entropy.medium: 15, Entropy.high: 24}[entropy]

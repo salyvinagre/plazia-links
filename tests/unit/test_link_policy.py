@@ -34,6 +34,16 @@ def test_private_client_policy_defaults_private_and_rejects_downgrade():
         LinkPolicy.select(Entropy.high, Visibility.organization, private_required=True)
 
 
+def test_human_codes_require_a_private_pool():
+    policy = LinkPolicy.select(Entropy.human, None, private_required=True)
+    assert policy.visibility is Visibility.client_private
+    with pytest.raises(InvalidLinkError):
+        LinkPolicy.select(Entropy.human, None, private_required=False)
+    assert all(
+        re.fullmatch(r"[A-HJ-NP-Z2-9]{8}", PublicCode.generate(policy.entropy)) for _ in range(100)
+    )
+
+
 async def test_api_accepts_only_client_private_visibility(identity_client, issuer):
     from tests.identity_support import bearer
 

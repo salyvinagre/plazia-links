@@ -10,6 +10,7 @@ from redis.exceptions import RedisError
 from shared_http.fastapi import ApiErrorResponse
 from starlette.middleware.base import RequestResponseEndpoint
 
+from app.interfaces.public import public_failure
 from app.platform.redis import get_redis
 
 _SCRIPT = """
@@ -46,13 +47,16 @@ def setup_rate_limiter(app: FastAPI, trusted_proxy_ips: frozenset[str] = frozens
             client = await get_redis()
             count, ttl = await cast(Any, client).eval(_SCRIPT, 1, key, "60")
         except RedisError, OSError:
-            return JSONResponse(
+            return public_failure(request, 503) or JSONResponse(
                 ApiErrorResponse(
                     code="admission_unavailable", message="Try again later."
                 ).model_dump(),
                 status_code=503,
             )
         if count > limit:
+            if page := public_failure(request, 429):
+                page.headers["Retry-After"] = str(max(1, ttl))
+                return page
             return JSONResponse(
                 ApiErrorResponse(code="rate_limited", message="Try again later.").model_dump(),
                 status_code=429,

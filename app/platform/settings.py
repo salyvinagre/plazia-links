@@ -130,6 +130,10 @@ class IdentitySettings(PublicSettings):
     client_id: str = ""
     client_secret: SecretStr = Field(default=SecretStr(""), exclude=True, repr=False)
     session_ttl: int = 900
+    waiting_title_es: str = Field(
+        default="Estamos preparando tu enlace", min_length=1, max_length=120
+    )
+    waiting_title_en: str = Field(default="This link is coming soon", min_length=1, max_length=120)
 
     @property
     def authorization_endpoint(self) -> str:

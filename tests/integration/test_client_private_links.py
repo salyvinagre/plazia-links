@@ -13,6 +13,7 @@ from app.contexts.links.domain.link import (
     Entropy,
     IdempotencyConflictError,
     InvalidLinkError,
+    LinkConflictError,
     LinkDraft,
     LinkNotFoundError,
     LinkPatch,
@@ -51,6 +52,43 @@ async def test_client_private_scope_activation_replay_and_expiry(postgres_urls):
                 ([actor.client_id, "second-client"], issuer, org.uuid),
             )
         bus, _ = Container.buses(database, PostgresUowFactory(database), FixtureAuthority())
+        human_context = RequestContext(
+            ActorContext("printer", "machine"),
+            OperationContext("request", idempotency_key="human"),
+        )
+        reserve = ReservePoolCommand(actor, 64, entropy=Entropy.human)
+        batch = (await bus.dispatch(reserve, context=human_context)).value
+        assert (await bus.dispatch(reserve, context=human_context)).replayed
+        async with database.scope(org, actor=actor) as scope:
+            reserved = (await scope.links.list(org, 1, 64, batch.id)).items
+            assert len({link.short_code for link in reserved}) == 64
+            assert all(
+                len(link.short_code) == 8 and link.destination_url is None for link in reserved
+            )
+            selector = reserved[0]
+        target = "https://portal.example/verify/booking"
+        activate = UpdateLinkCommand(
+            actor, selector.id, LinkPatch(frozenset({"destination_url"}), target)
+        )
+        await bus.dispatch(activate, context=human_context)
+        assert (await bus.dispatch(activate, context=human_context)).replayed
+        with pytest.raises(InvalidLinkError):
+            await bus.dispatch(
+                UpdateLinkCommand(
+                    actor, selector.id, LinkPatch(frozenset({"destination_url"}), target + "2")
+                ),
+                context=RequestContext(
+                    ActorContext("printer", "machine"),
+                    OperationContext("request", idempotency_key="reassign"),
+                ),
+            )
+        async with database.scope(None) as scope:
+            assert (await scope.links.public(selector.short_code)).destination_url == target
+        async with database.scope(org, actor=actor, readonly=False) as scope:
+            await scope.links.delete_many(org, (selector.id,))
+        async with database.scope(org, readonly=False) as scope:
+            with pytest.raises(LinkConflictError):
+                await scope.links.reserve(org, None, (selector.short_code,))
         command = ReservePoolCommand(actor, 2)
         pool = (await bus.dispatch(command, context=context)).value
         assert pool.entropy is Entropy.high and pool.visibility is Visibility.client_private

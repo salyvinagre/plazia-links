@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="plazia">
+<html lang="{{ locale|default('en') }}" data-theme="plazia">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -12,7 +12,7 @@
   <script src="/static/js/interface.js" defer></script>
 </head>
 <body class="flex min-h-screen flex-col bg-base-200 text-base-content">
-  <a class="absolute -top-24 left-6 z-10 bg-base-100 p-3 focus:top-3" href="#main">Skip to content</a>
+  <a class="absolute -top-24 left-6 z-10 bg-base-100 p-3 focus:top-3" href="#main">{{ 'Saltar al contenido' if locale == 'es' else 'Skip to content' }}</a>
   <header class="border-b border-base-300 bg-base-100">
     <div class="shell flex items-center justify-between gap-4 py-3 sm:gap-8">
       {% block brand %}
@@ -37,7 +37,7 @@
         hx-boost="true" hx-target="#main" hx-select="#main" hx-swap="outerHTML"
         hx-push-url="{% block push_url %}true{% endblock %}" hx-history="false">
     <p id="request-error" class="alert mb-6 border border-base-300 bg-base-100 text-sm" role="alert" hidden>
-      We couldn’t complete that request. Reload this page and try again.
+      {{ 'No se pudo completar la solicitud. Recarga la página e inténtalo de nuevo.' if locale == 'es' else 'We couldn’t complete that request. Reload this page and try again.' }}
     </p>
     {% if session %}
     <nav class="tabs tabs-box pool-nav mb-6 w-fit max-w-full bg-base-100" aria-label="Resources">
@@ -52,7 +52,7 @@
   <footer class="mt-4 border-t border-base-300">
     <div class="shell flex flex-col gap-1 py-5 text-xs text-muted sm:flex-row sm:justify-between sm:gap-4 sm:py-6">
       <p class="mb-0">Plazia Links</p>
-      <p class="mb-0">Share now. Connect when you’re ready.</p>
+      <p class="mb-0">{{ 'Comparte ahora. Conecta cuando quieras.' if locale == 'es' else 'Share now. Connect when you’re ready.' }}</p>
     </div>
   </footer>
 </body>

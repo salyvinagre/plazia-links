@@ -11,6 +11,7 @@ from app.contexts.links.domain.link import PublicCode
 class SubscribeLinkCommand:
     short_code: Annotated[str, PublicCode()]
     email: Annotated[NormalizedEmail, TextValueField(NormalizedEmail)]
+    language: str = "en"
 
     def __post_init__(self) -> None:
         AnnotatedFields.normalize(self)

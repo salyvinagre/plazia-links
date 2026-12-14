@@ -347,7 +347,7 @@ class _Catalog:
                             *names,
                             *(["links.statistics"] if statistics else []),
                             *(["links.pixels"] if pixels else []),
-                            *(schema_module._DELIVERY_TABLES if int(revision) >= 8 else []),
+                            *(schema_module._DELIVERY_TABLES if int(revision) >= 9 else []),
                         )
                         if self.rls_enabled or name != "links.links"
                     ]
@@ -368,8 +368,9 @@ class _Catalog:
                     for name in (
                         *names,
                         *(schema_module._STATISTICS_TABLES if statistics else []),
+                        *(["links.allocated_codes"] if int(revision) >= 8 else []),
                         *(["links.pixels"] if pixels else []),
-                        *(schema_module._DELIVERY_TABLES if int(revision) >= 8 else []),
+                        *(schema_module._DELIVERY_TABLES if int(revision) >= 9 else []),
                     )
                 ]
             )
@@ -421,11 +422,11 @@ def test_schema_authority_admits_empty_target_and_current_flyway_schema(monkeypa
     _catalog(monkeypatch, current)
     status = authority.finish()
 
-    assert status.revision == "8"
+    assert status.revision == "9"
     assert "links_migrations.flyway_schema_history" in status.tables
 
 
-@pytest.mark.parametrize("revision", (1, 2, 3, 4, 5, 6, 7))
+@pytest.mark.parametrize("revision", range(1, 9))
 def test_schema_authority_admits_packaged_prefix_for_upgrade_but_not_runtime(monkeypatch, revision):
     _catalog(monkeypatch, _Catalog(history=_CURRENT_HISTORY[:revision]))
     authority = SchemaAuthority("postgresql://db.example/links")
@@ -448,12 +449,12 @@ def test_schema_authority_keeps_role_bindings_with_each_transaction(monkeypatch)
 
     def overlapping_check(query, params=()):
         if "FROM pg_catalog.pg_roles" in query:
-            assert authority.finish().revision == "8"
+            assert authority.finish().revision == "9"
         return execute(query, params)
 
     monkeypatch.setattr(outer, "execute", overlapping_check)
 
-    assert authority.finish().revision == "8"
+    assert authority.finish().revision == "9"
 
 
 @pytest.mark.parametrize(
@@ -626,7 +627,7 @@ def test_runtime_admission_rejects_owner_credentials_and_inherited_bypass(
     _catalog(monkeypatch, Catalog(history=_CURRENT_HISTORY))
     authority = SchemaAuthority("postgresql://db/links")
     if allowed:
-        assert authority.check(runtime=runtime).revision == "8"
+        assert authority.check(runtime=runtime).revision == "9"
     else:
         with pytest.raises(SchemaError, match="dedicated role"):
             authority.check(runtime=runtime)

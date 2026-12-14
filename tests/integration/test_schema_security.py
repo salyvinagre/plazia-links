@@ -241,8 +241,8 @@ from tests.integration.test_postgres_links import postgres_urls as postgres_urls
             "ownership",
         ),
         (
-            "ALTER FUNCTION links.subscribe_reserved_link(uuid,text) OWNER TO links_app",
-            "ALTER FUNCTION links.subscribe_reserved_link(uuid,text) OWNER TO {}",
+            "ALTER FUNCTION links.subscribe_reserved_link(uuid,text,text) OWNER TO links_app",
+            "ALTER FUNCTION links.subscribe_reserved_link(uuid,text,text) OWNER TO {}",
             "app",
             "ownership",
         ),
@@ -255,8 +255,8 @@ from tests.integration.test_postgres_links import postgres_urls as postgres_urls
             "policies",
         ),
         (
-            "ALTER FUNCTION links.subscribe_reserved_link(uuid,text) SECURITY INVOKER",
-            "ALTER FUNCTION links.subscribe_reserved_link(uuid,text) SECURITY DEFINER",
+            "ALTER FUNCTION links.subscribe_reserved_link(uuid,text,text) SECURITY INVOKER",
+            "ALTER FUNCTION links.subscribe_reserved_link(uuid,text,text) SECURITY DEFINER",
             "app",
             "security functions",
         ),
@@ -267,8 +267,8 @@ from tests.integration.test_postgres_links import postgres_urls as postgres_urls
             "role separation",
         ),
         (
-            "GRANT EXECUTE ON FUNCTION links.subscribe_reserved_link(uuid,text) TO PUBLIC",
-            "REVOKE EXECUTE ON FUNCTION links.subscribe_reserved_link(uuid,text) FROM PUBLIC",
+            "GRANT EXECUTE ON FUNCTION links.subscribe_reserved_link(uuid,text,text) TO PUBLIC",
+            "REVOKE EXECUTE ON FUNCTION links.subscribe_reserved_link(uuid,text,text) FROM PUBLIC",
             "app",
             "ownership",
         ),
@@ -285,7 +285,7 @@ from tests.integration.test_postgres_links import postgres_urls as postgres_urls
 def test_runtime_rejects_security_drift(postgres_urls, change, restore, runtime, reason):
     url = postgres_urls.app if runtime == "app" else postgres_urls.worker
     authority = SchemaAuthority(url)
-    assert authority.check(runtime=runtime).revision == "8"
+    assert authority.check(runtime=runtime).revision == "9"
     with Connection.connect(postgres_urls.owner, autocommit=True) as owner:
         roles = PostgresRoles.read(owner, owner="salyvinagre/plazia-links")
         for key in ("links_app", "links_worker"):
@@ -310,9 +310,11 @@ def test_runtime_rejects_security_drift(postgres_urls, change, restore, runtime,
             owner.execute(
                 "SELECT pg_get_userbyid(a.grantee), a.privilege_type, a.is_grantable "
                 "FROM pg_proc p, LATERAL aclexplode(p.proacl) a "
-                "WHERE p.oid='links.subscribe_reserved_link(uuid,text)'::regprocedure"
+                "WHERE p.oid='links.subscribe_reserved_link(uuid,text,text)'::regprocedure"
             ).fetchall()
-            if change.startswith("ALTER FUNCTION links.subscribe_reserved_link(uuid,text) OWNER")
+            if change.startswith(
+                "ALTER FUNCTION links.subscribe_reserved_link(uuid,text,text) OWNER"
+            )
             else []
         )
         try:
@@ -332,11 +334,11 @@ def test_runtime_rejects_security_drift(postgres_urls, change, restore, runtime,
             for grantee, privilege, grantable in function_grants:
                 owner.execute(
                     sql.SQL(
-                        "GRANT {} ON FUNCTION links.subscribe_reserved_link(uuid,text) TO {}{}"
+                        "GRANT {} ON FUNCTION links.subscribe_reserved_link(uuid,text,text) TO {}{}"
                     ).format(
                         sql.SQL(privilege),
                         sql.Identifier(grantee),
                         sql.SQL(" WITH GRANT OPTION" if grantable else ""),
                     )
                 )
-    assert authority.check(runtime=runtime).revision == "8"
+    assert authority.check(runtime=runtime).revision == "9"
