@@ -199,6 +199,8 @@ async def test_worker_keeps_the_delivery_audience_on_private_transport(
     import worker.run as worker
 
     settings, public = worker_settings
+    transport = Mock(return_value=AsyncMock())
+    monkeypatch.setattr(worker, "HttpxTextClient", transport)
     settings.delivery_origin = "https://notifications.internal"
     settings.delivery_audience = audience
     client = Mock()
@@ -211,6 +213,8 @@ async def test_worker_keeps_the_delivery_audience_on_private_transport(
     monkeypatch.setattr(worker, "ActivationEmailsWorkflow", Mock(return_value=workflow))
     await worker.WorkerRuntime(settings, public).run()
     assert client.call_args.kwargs["scope"] == "messages:create messages:read"
+    trust = transport.call_args.kwargs["verify"]
+    assert trust.check_hostname and trust.verify_mode == worker.ssl.CERT_REQUIRED
     assert client.call_args.kwargs["base_url"] == settings.delivery_origin
     assert client.call_args.kwargs["audience"] == (audience or None)
 

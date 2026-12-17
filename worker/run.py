@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import ssl
 from argparse import ArgumentParser
 from time import monotonic
 
@@ -54,7 +55,7 @@ class WorkerRuntime:
             sender=settings.delivery_sender,
             origin=origin.public_base_url,
         )
-        self._http = HttpxTextClient(follow_redirects=False)
+        self._http = HttpxTextClient(follow_redirects=False, verify=ssl.create_default_context())
         self._identity_http = HttpxClient(follow_redirects=False)
         self._issuer = origin.issuer
         self._telemetry = build_telemetry(settings, "worker")
@@ -93,7 +94,8 @@ class WorkerRuntime:
                 if error.outcome == "rejected" and error.status_code != 429:
                     raise
                 get_logger(__name__).warning(
-                    "Delivery installation unavailable", extra={"status": error.status_code}
+                    "Delivery installation unavailable (%s)",
+                    error.status_code or type(error.__cause__ or error).__name__,
                 )
                 await asyncio.sleep(max(delay, (error.retry_after_ms or 0) / 1000))
                 delay = min(delay * 2, 60)
