@@ -263,8 +263,6 @@ delivery:
               path: /health
               status: 200
     environments:
-      mvp:
-        execution: {remote: mvp}
       production:
         policy: production
     policies:
@@ -299,13 +297,10 @@ delivery:
       local:
         kind: local-compose
         backend_network: plazia-edge
-      remote: &remote
+      remote:
         kind: remote-compose
         backend_network: plazia-edge
         deploy_dir: /var/tmp/plazia
-      mvp:
-        <<: *remote
-        deploy_dir: /var/tmp/plazia-links
   dependencies:
     delivery:
       repository: ../plazia

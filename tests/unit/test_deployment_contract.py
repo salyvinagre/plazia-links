@@ -403,11 +403,13 @@ def test_release_runtime_toml_loads_for_the_worker(monkeypatch, tmp_path):
     assert PublicSettings().machine_issuers == ()
 
 
-@pytest.mark.parametrize("environment", ("new-store", "preview", "mvp"))
+@pytest.mark.parametrize("environment", ("new-store", "preview", "mvp", "mvp-clean-check"))
 def test_preview_enables_local_and_remote_links(environment):
     config = ReleaseConfig.from_repo(ROOT)
     remote = config.resolve(environment=environment, destination="remote")
     assert remote.enabled
+    assert remote.target.name == "remote"
+    assert remote.target.values["deploy_dir"] == "/var/tmp/plazia"
     assert config.resolve(environment=environment, destination="local").enabled
     dependencies = DependencyCatalog.from_repo(ROOT).for_plan(environment, DependencyPhase.BEFORE)
     (identity,) = (dependency for dependency in dependencies if dependency.name == "identity")

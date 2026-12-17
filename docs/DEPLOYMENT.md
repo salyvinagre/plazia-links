@@ -57,10 +57,12 @@ history and smoke-test the retained target before resuming writers.
 
 ## Release topology
 
-On MVP run `plazia-tools deploy --repo-root ../plazia-links --release-env mvp`
-from Root. Its existing isolated preview binding selects the controller.
+From Root, run `plazia-tools deploy --repo-root ../plazia-links --release-env NAME`.
+Use the isolated preview name, for example `mvp`. All fresh previews use the
+standard remote target. Reconciliation keeps the existing deployment directory
+when the selected controller has a matching retained admission.
 No consumer environment file, client secret, model ID or grant ID is needed.
-See the [preview procedure](../../plazia/docs/runbooks/promotion/deploy-preview.md#deploy-links-on-mvp).
+See the [preview procedure](../../plazia/docs/runbooks/promotion/deploy-preview.md#deploy-links-on-an-isolated-preview).
 
 The shared build uses the locked source allowlist and catalog base images.
 `make image-plan` inspects them. `make image` builds locally and
