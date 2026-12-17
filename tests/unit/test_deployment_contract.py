@@ -332,7 +332,7 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
     migration = base["services"]["schema-migrate"]
     assert "secrets" not in migration
     assert migration["environment"]["FLYWAY_CONFIG_FILES"].endswith(
-        ",/run/secrets/plzk_flyway_user.toml"
+        ",/run/plazia/secrets/plzk_flyway_user.toml"
     )
     assert "/health" in base["services"]["api"]["healthcheck"]["test"][-1]
     reader = base["services"]["delivery-reader"]

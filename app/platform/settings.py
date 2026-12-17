@@ -6,14 +6,14 @@ from typing import ClassVar, Literal
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 from shared_kernel.fields import HttpOrigin
-from shared_settings import RuntimeSettingsSources
+from shared_settings import RuntimeSettingsSources, SecretSelector
 
 from app.kernel.api import ApiContract
 
 
 class RuntimeSettings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_prefix="PLZK_", env_file=".env", extra="ignore", secrets_dir="/run/secrets"
+        env_prefix="PLZK_", env_file=".env", extra="ignore", secrets_dir=SecretSelector.directory
     )
     section: ClassVar[str] = "app"
 

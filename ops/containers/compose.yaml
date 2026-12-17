@@ -17,7 +17,7 @@ x-schema: &schema
   restart: "no"
   healthcheck: {disable: true}
   environment:
-    PLZK_SCHEMA_DATABASE_URL_FILE: /run/secrets/plzk_schema_database_url
+    PLZK_SCHEMA_DATABASE_URL_FILE: /run/plazia/secrets/plzk_schema_database_url
     PLZK_SCHEMA_DATABASE_ID: ${PLZK_SCHEMA_DATABASE_ID:-}
 services:
   schema-prepare:
@@ -32,7 +32,7 @@ services:
     restart: "no"
     working_dir: /flyway/project
     environment:
-      FLYWAY_CONFIG_FILES: /flyway/project/flyway.toml,/run/secrets/plzk_flyway_user.toml
+      FLYWAY_CONFIG_FILES: /flyway/project/flyway.toml,/run/plazia/secrets/plzk_flyway_user.toml
       HOME: /tmp
       REDGATE_DISABLE_TELEMETRY: "true"
     volumes: ["${PLZK_FLYWAY_PROJECT:-../../app/platform/persistence/sql}:/flyway/project:ro"]

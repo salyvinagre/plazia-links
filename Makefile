@@ -98,7 +98,7 @@ hardening-checks:
 CONTAINER ?= podman
 FLYWAY_IMAGE = $(shell $(UV) run --locked python -c 'import os; from plazia_tooling.release.image_catalog import ImageCatalog; print(ImageCatalog.default().resolve("flyway", version=None, registry_profile=None, explicit_reference=os.environ.get("PLZ_FLYWAY_IMAGE")))')
 FLYWAY_NETWORK_ARGS ?=
-FLYWAY = $(CONTAINER) run --rm $(FLYWAY_NETWORK_ARGS) -v $(CURDIR)/app/platform/persistence/sql:/flyway/project:ro -v "$${PLZK_FLYWAY_USER_TOML_FILE:?Select the owner Flyway secret}:/run/secrets/flyway-user.toml:ro" -w /flyway/project $(FLYWAY_IMAGE) -configFiles=/flyway/project/flyway.toml,/run/secrets/flyway-user.toml
+FLYWAY = $(CONTAINER) run --rm $(FLYWAY_NETWORK_ARGS) -v $(CURDIR)/app/platform/persistence/sql:/flyway/project:ro -v "$${PLZK_FLYWAY_USER_TOML_FILE:?Select the owner Flyway secret}:/run/plazia/secrets/flyway-user.toml:ro" -w /flyway/project $(FLYWAY_IMAGE) -configFiles=/flyway/project/flyway.toml,/run/plazia/secrets/flyway-user.toml
 migrate:
 	$(UV) run --locked python -m app.cli schema-prepare
 	@$(MAKE) flyway-migrate
