@@ -116,7 +116,7 @@ def test_ordered_deployment_projection_is_consumed_by_each_runtime(
     assert WorkerSettings().interval == 5
     assert config_file.stat().st_mode & 0o777 == 0o444
     assert tmp_path.stat().st_mode & 0o077 == 0
-    assert not selected.enabled
+    assert selected.enabled == (environment != "production")
     remote = config.resolve(environment=environment, destination="remote", env=env)
     assert remote.enabled == (environment != "production")
 
@@ -403,12 +403,12 @@ def test_release_runtime_toml_loads_for_the_worker(monkeypatch, tmp_path):
     assert PublicSettings().machine_issuers == ()
 
 
-@pytest.mark.parametrize("environment", ("id-5", "id-6", "id-7"))
-def test_printer_preview_enables_only_the_remote_links_release(environment):
+@pytest.mark.parametrize("environment", ("new-store", "preview", "mvp"))
+def test_preview_enables_local_and_remote_links(environment):
     config = ReleaseConfig.from_repo(ROOT)
     remote = config.resolve(environment=environment, destination="remote")
     assert remote.enabled
-    assert not config.resolve(environment=environment, destination="local").enabled
+    assert config.resolve(environment=environment, destination="local").enabled
     dependencies = DependencyCatalog.from_repo(ROOT).for_plan(environment, DependencyPhase.BEFORE)
     (identity,) = (dependency for dependency in dependencies if dependency.name == "identity")
     assert not identity.lifecycle

@@ -264,19 +264,17 @@ delivery:
     environments:
       mvp:
         execution: {remote: mvp}
-      id-8:
-        destinations:
-          local:
-            enabled: true
-            stack:
-              env:
-                PLZK_IDENTITY_ISSUER: https://${PLZK_IDENTITY_DOMAIN:-}
       production:
         policy: production
     policies:
       preview:
         kind: preview
         destinations:
+          local:
+            enabled: true
+            stack:
+              env:
+                PLZK_IDENTITY_ISSUER: https://${PLZK_IDENTITY_DOMAIN:-}
           remote:
             enabled: true
         required_env:
