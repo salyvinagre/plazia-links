@@ -2,6 +2,7 @@
   "version": 1,
   "business": {"name": "Plazia"},
   "environments": [{"ref": "selected"}],
+  "organizations": [{"ref": "default", "is_default": true}],
   "applications": [
     {
       "ref": "links",
@@ -17,6 +18,7 @@
       "ref": "delivery",
       "name": "plazia-links-delivery",
       "type": "m2m",
+      "organization": "default",
       "environment": "selected"
     }
   ],
@@ -58,7 +60,8 @@
       "scopes": [
         {"selector": "PLZI_DELIVERY_MESSAGES_CREATE_SCOPE_ID"},
         {"selector": "PLZI_DELIVERY_MESSAGES_READ_SCOPE_ID"},
-        {"selector": "PLZI_DELIVERY_EVENTS_READ_SCOPE_ID"}
+        {"selector": "PLZI_DELIVERY_EVENTS_READ_SCOPE_ID"},
+        {"selector": "PLZI_DELIVERY_PROVISION_SCOPE_ID"}
       ]
     }
   ],
@@ -71,10 +74,11 @@
     {"key": "PLZK_IDENTITY_POOL_CREATE_SCOPE_ID", "source": "api_scope.id", "ref": "links", "scope": "pools-create"},
     {"key": "PLZK_IDENTITY_DOMAIN", "source": "environment.preferred_issuer", "ref": "selected"},
     {"key": "PLZK_IDENTITY_CLIENT_ID", "source": "application.client_id", "ref": "links"},
-    {"key": "PLZK_IDENTITY_CLIENT_SECRET", "source": "application.client_secret", "ref": "links", "missing": "rotate_once"},
+    {"key": "PLZK_IDENTITY_CLIENT_SECRET", "source": "application.client_secret", "ref": "links"},
     {"key": "PLZK_WORKER_DELIVERY_BUSINESS_ID", "source": "business.id"},
+    {"key": "PLZK_WORKER_DELIVERY_ORGANIZATION_ID", "source": "application.organization_id", "ref": "delivery"},
     {"key": "PLZK_WORKER_DELIVERY_CLIENT_ID", "source": "application.client_id", "ref": "delivery"},
-    {"key": "PLZK_WORKER_DELIVERY_CLIENT_SECRET", "source": "application.client_secret", "ref": "delivery", "missing": "rotate_once"},
+    {"key": "PLZK_WORKER_DELIVERY_CLIENT_SECRET", "source": "application.client_secret", "ref": "delivery"},
     {"key": "PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK", "source": "generated.ec_private_jwk"}
   ]
 }

@@ -116,6 +116,9 @@ delivery:
               PLZK_IDENTITY_ISSUER: https://${PLZK_IDENTITY_DOMAIN:-}
               PLZK_IDENTITY_AUDIENCE: ${PLZK_IDENTITY_AUDIENCE:-}
               PLZK_IDENTITY_CLIENT_ID: ${PLZK_IDENTITY_CLIENT_ID:-}
+              PLZK_WORKER_DELIVERY_BUSINESS_ID: ${PLZK_WORKER_DELIVERY_BUSINESS_ID:-}
+              PLZK_WORKER_DELIVERY_ORGANIZATION_ID: ${PLZK_WORKER_DELIVERY_ORGANIZATION_ID:-}
+              PLZK_WORKER_DELIVERY_CLIENT_ID: ${PLZK_WORKER_DELIVERY_CLIENT_ID:-}
           stack:
             env:
               PLZK_FLYWAY_PROJECT: ./flyway
@@ -166,7 +169,6 @@ delivery:
         - PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK
         delivery-reader: *delivery-secrets
       required_env:
-      - PLZK_IDENTITY_OWNER_EMAIL
       - PLZK_OPENFGA_URL
       stack:
         overlays: [release]
@@ -176,7 +178,7 @@ delivery:
         - ${PLZ_POSTGRES_NETWORK}
         env:
           PLZK_IDENTITY_PUBLIC_BASE_URL: https://${PLZ_RELEASE_HOSTNAME}
-          PLZK_WORKER_DELIVERY_AUDIENCE: ${PLZK_WORKER_DELIVERY_AUDIENCE:-}
+          PLZK_WORKER_DELIVERY_AUDIENCE: ${PLZK_WORKER_DELIVERY_AUDIENCE:-https://api.delivery{environment.subdomain}liberalia.net/api/v1}
         units:
           runtime:
           - schema-prepare
@@ -188,7 +190,6 @@ delivery:
         unit_required_env:
           runtime:
           - PLZK_WORKER_DELIVERY_ORIGIN
-          - PLZK_WORKER_DELIVERY_CONSUMER_ID
           - PLZK_WORKER_DELIVERY_SENDER
         up:
           steps:
@@ -227,6 +228,14 @@ delivery:
           phase: before_up
           units: [runtime]
           document: .plazia/identity-resources/links.json
+          api_reference:
+            audience_env: PLZK_WORKER_DELIVERY_AUDIENCE
+            api_id: PLZI_DELIVERY_API_ID
+            scopes:
+              PLZI_DELIVERY_MESSAGES_CREATE_SCOPE_ID: messages:create
+              PLZI_DELIVERY_MESSAGES_READ_SCOPE_ID: messages:read
+              PLZI_DELIVERY_EVENTS_READ_SCOPE_ID: events:read
+              PLZI_DELIVERY_PROVISION_SCOPE_ID: delivery_installations:manage
           management_bearer_env: PLZK_IDENTITY_MANAGEMENT_BEARER
       smoke:
         base_url: https://${PLZ_RELEASE_HOSTNAME}
@@ -256,6 +265,15 @@ delivery:
               path: /health
               status: 200
     environments:
+      mvp:
+        execution: {remote: mvp}
+        stack:
+          env:
+            PLZK_IDENTITY_MACHINE_ISSUERS: '["https://tradescale.{environment.prefix}liberalia.net"]'
+            PLZK_IDENTITY_WAITING_TITLE_ES: Estamos preparando tu compra
+            PLZK_WORKER_DELIVERY_ORIGIN: https://b9-notifications:8130
+            PLZK_WORKER_DELIVERY_AUDIENCE: https://127.0.0.1:8130/api/v1
+            PLZK_WORKER_DELIVERY_SENDER: hello@liberalia.net
       id-8:
         destinations:
           local:
@@ -272,7 +290,6 @@ delivery:
           remote:
             enabled: true
         required_env:
-        - PLZK_IDENTITY_OWNER_EMAIL
         - PLZK_OPENFGA_URL
         - PLZK_IDENTITY_MACHINE_ISSUERS
         - PLZ_PKI_ROOT_FINGERPRINT
@@ -294,6 +311,10 @@ delivery:
         kind: remote-compose
         backend_network: plazia-edge
         deploy_dir: /var/tmp/plazia
+      mvp:
+        kind: remote-compose
+        backend_network: plazia-edge
+        deploy_dir: /var/tmp/plazia-links
   dependencies:
     sessions:
       phase: before
@@ -329,10 +350,7 @@ delivery:
       outputs:
         PLZK_OPENFGA_URL: PLZI_AUTHZ_API_URL
         PLZI_SYSTEM_IDENTITY_DOMAIN: PLZI_SYSTEM_IDENTITY_DOMAIN
-        PLZI_DELIVERY_API_ID: PLZI_DELIVERY_API_ID
-        PLZI_DELIVERY_MESSAGES_CREATE_SCOPE_ID: PLZI_DELIVERY_MESSAGES_CREATE_SCOPE_ID
-        PLZI_DELIVERY_MESSAGES_READ_SCOPE_ID: PLZI_DELIVERY_MESSAGES_READ_SCOPE_ID
-        PLZI_DELIVERY_EVENTS_READ_SCOPE_ID: PLZI_DELIVERY_EVENTS_READ_SCOPE_ID
       secret_outputs:
         PLZK_OPENFGA_STORE_ID: PLZI_AUTHZ_STORE_ID
+        PLZK_OPENFGA_MODEL_ID: PLZI_AUTHZ_MODEL_ID
   tunnels: {}

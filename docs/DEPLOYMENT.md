@@ -57,6 +57,11 @@ history and smoke-test the retained target before resuming writers.
 
 ## Release topology
 
+On MVP run `plazia-tools deploy --repo-root ../plazia-links --release-env mvp`
+from Root. Its existing isolated preview binding selects the controller.
+No consumer environment file, client secret, model ID or grant ID is needed.
+See the [preview procedure](../../plazia/docs/runbooks/promotion/deploy-preview.md#deploy-links-on-mvp).
+
 The shared build uses the locked source allowlist and catalog base images.
 `make image-plan` inspects them. `make image` builds locally and
 `make image-smoke` checks the resulting runtime. Uvicorn serves
@@ -75,10 +80,10 @@ The preview sessions dependency supplies the restricted Redis URL, CA endpoint,
 root fingerprint and shared-services network. The API bootstraps trust from
 the pinned root before it starts and supplies that root to TLS Redis
 connections. Production supplies Redis and CA bindings through the root
-release. The Identity dependency supplies the OpenFGA endpoint and store.
-Publish the compatible model through its owner and configure
-`PLZK_OPENFGA_MODEL_ID` or `PLZK_OPENFGA_MODEL_ID_FILE`. Identity's hooks
-enroll the Links browser client and API resource before startup.
+release. The Identity dependency supplies the OpenFGA endpoint, store
+and published model. Identity's hooks enroll the Links browser client, API
+resource and Delivery client before startup. A missing retained credential
+blocks deployment so the operator can recover its original custody.
 [Identity ownership](IDENTITY.md#deployment-ownership)
 
 Use `make plan help` to inspect release selectors. Plan and smoke are
@@ -100,13 +105,13 @@ commit after that window.
 
 The private `delivery-reader` service runs `python -m worker.run --read-events`.
 It applies Delivery receipts to the admitted beneficiary partition and resumes
-from the durable inbox checkpoint. Configure the Delivery origin, consumer ID,
-beneficiary and sender through `PLZK_WORKER_` settings. Identity enrollment
-provides the dedicated client credentials and DPoP key.
-If private routing uses a different OAuth audience, set
-`PLZK_WORKER_DELIVERY_AUDIENCE` to the resource registered in Identity.
-The worker still connects to `PLZK_WORKER_DELIVERY_ORIGIN`. By default the
-client appends `/api/v1` to that origin for the audience.
+from the durable inbox checkpoint. The release selects the transport origin,
+registered OAuth audience and sender. Identity supplies the dedicated client
+credentials, beneficiary and DPoP key. The reader requests an installation for
+`links.activation` using a stable key and partitions the inbox by the returned
+consumer and beneficiary. It retries temporary outages with backoff. Check
+for an active email agent with the configured sender before testing delivery.
+A rejected grant or a different returned route requires owner investigation.
 The worker replays the frozen activation intent and idempotency key after
 an uncertain response. Remote admission and provider acceptance are separate.
 

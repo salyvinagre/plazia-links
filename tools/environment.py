@@ -23,6 +23,7 @@ _GENERATED = frozenset(
         "PLZK_IDENTITY_CLIENT_ID",
         "PLZK_IDENTITY_CLIENT_SECRET",
         "PLZK_WORKER_DELIVERY_BUSINESS_ID",
+        "PLZK_WORKER_DELIVERY_ORGANIZATION_ID",
         "PLZK_WORKER_DELIVERY_CLIENT_ID",
         "PLZK_WORKER_DELIVERY_CLIENT_SECRET",
         "PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK",
@@ -32,6 +33,7 @@ _PROVIDED = frozenset(
     {
         "PLZK_OPENFGA_URL",
         "PLZK_OPENFGA_STORE_ID",
+        "PLZK_OPENFGA_MODEL_ID",
         "PLZK_SCHEMA_DATABASE_ID",
     }
 )
@@ -39,7 +41,6 @@ _REQUIRED = frozenset(
     {
         "PLZK_WORKER_DATABASE_URL",
         "PLZK_WORKER_DELIVERY_ORIGIN",
-        "PLZK_WORKER_DELIVERY_CONSUMER_ID",
         "PLZK_WORKER_DELIVERY_SENDER",
         "PLZK_DATABASE_URL",
         "PLZK_REDIS_URL",
@@ -113,7 +114,8 @@ def build_registry() -> EnvRegistry:
         + (
             EnvVariable(
                 name="PLZK_IDENTITY_OWNER_EMAIL",
-                env_class=EnvClass.REQUIRED,
+                env_class=EnvClass.OVERRIDABLE,
+                default="",
                 purpose="Existing Plazia business owner used by Identity's enrollment session.",
                 producer=EnvProducer.RELEASE_PIPELINE,
                 consumer=EnvConsumer.RELEASE_ENV,

@@ -14,6 +14,7 @@ build/
 *.sqlite3
 
 # Environment
+ops/compose/env/*.env
 .env
 .env.*
 .venv/

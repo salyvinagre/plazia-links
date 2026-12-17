@@ -75,7 +75,6 @@ class WorkerSettings(ServiceSettings):
     section: ClassVar[str] = "worker"
     delivery_origin: str = ""
     delivery_audience: str = ""
-    delivery_consumer_id: str = ""
     delivery_business_id: str = ""
     delivery_organization_id: str = ""
     delivery_sender: str = ""

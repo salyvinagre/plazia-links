@@ -49,16 +49,16 @@ only the public address.
 
 The provider's `identity-session` and `identity-resources` hooks enroll the
 browser client and API resource in the existing Plazia business and its Default
-environment. `PLZK_IDENTITY_OWNER_EMAIL` selects that business owner. Identity
-owns callback and grant reconciliation and returns generated bindings. The
-management bearer stays inside the release hook chain. The same document enrolls
-the dedicated Links Delivery app with message submission and event read grants.
+environment. The session defaults to the Identity owner. The management
+bearer stays inside the release hook chain. The hook looks up the existing
+Delivery API by its exact audience and requires one match per declared scope.
+The dedicated Links application can provision its installation, submit and
+read messages, and read events. Browser credentials remain separate. The
+release does not rotate existing secrets or take ownership of Delivery policy.
 [Consumer document](../.plazia/identity-resources/links.json)
 
-The dependency consumes an already-ready Identity provider and its OpenFGA
-endpoint and store. Apply the compatible authorization model through its
-publisher, then give Links the immutable model ID. Bind each authorized
-organization using the owner CLI and the owner database credential.
+The dependency consumes Identity's published OpenFGA endpoint, store and
+model. Organization authorization remains a separate owner operation.
 [Release configuration](DEPLOYMENT.md)
 
 ## Testing

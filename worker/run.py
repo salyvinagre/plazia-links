@@ -6,11 +6,17 @@ from argparse import ArgumentParser
 from time import monotonic
 
 from plazia_authlib.authn.transport import IdentityHttpTransport
-from shared_delivery.channels import BeneficiaryRequest
+from shared_delivery.channels import BeneficiaryRequest, EmailSenderOptionsDto
 from shared_delivery.events import event_partition_key
+from shared_delivery.installations import ProvisionInstallationRequest
+from shared_delivery.messages import MessageChannelRequest
 from shared_http.httpx import HttpxClient, HttpxTextClient
 from shared_identity import BusinessId, OrganizationId
-from shared_notifications import NotificationsClient, NotificationsFeedError
+from shared_notifications import (
+    NotificationsClient,
+    NotificationsFeedError,
+    NotificationsRequestError,
+)
 from shared_notifications.feed import DeliveryFeedReader
 from shared_persistence.inbox import PostgresEventInbox
 
@@ -40,14 +46,8 @@ class WorkerRuntime:
                 else None
             ),
         )
-        inbox = PostgresEventInbox(
-            url,
-            scope=event_partition_key(
-                settings.delivery_consumer_id,
-                beneficiary.business_id,
-                beneficiary.organization_id,
-            ),
-        )
+        self._settings = settings
+        self._beneficiary = beneficiary
         self._queue = PostgresDeliveryQueue(
             url,
             beneficiary=beneficiary,
@@ -56,30 +56,65 @@ class WorkerRuntime:
         )
         self._http = HttpxTextClient(follow_redirects=False)
         self._identity_http = HttpxClient(follow_redirects=False)
-        delivery = NotificationsClient.from_identity(
+        self._issuer = origin.issuer
+        self._telemetry = build_telemetry(settings, "worker")
+        self._interval = settings.interval
+
+    def _client(self, scope: str) -> NotificationsClient:
+        settings = self._settings
+        return NotificationsClient.from_identity(
             base_url=settings.delivery_origin,
             audience=settings.delivery_audience or None,
             client=self._http,
-            identity=IdentityHttpTransport(base_url=origin.issuer, client=self._identity_http),
+            identity=IdentityHttpTransport(base_url=self._issuer, client=self._identity_http),
             private_jwk=json.loads(settings.delivery_dpop_private_jwk.get_secret_value()),
             client_id=settings.delivery_client_id,
             client_secret=settings.delivery_client_secret.get_secret_value(),
-            scope="messages:create messages:read events:read",
+            scope=scope,
         )
-        self._telemetry = build_telemetry(settings, "worker")
-        self._workflow = ActivationEmailsWorkflow(self._queue, delivery, self._telemetry)
-        self._reader = DeliveryFeedReader(
-            client=delivery,
-            beneficiary=beneficiary,
-            inbox=inbox,
-            apply=self._queue.apply_delivery,
-        )
-        self._interval = settings.interval
 
     async def _read_events(self) -> None:
+        settings, beneficiary = self._settings, self._beneficiary
+        request = ProvisionInstallationRequest(
+            purpose="links.activation",
+            channel=MessageChannelRequest(
+                name="email", options=EmailSenderOptionsDto(sender=settings.delivery_sender)
+            ),
+        )
+        delivery = self._client("delivery_installations:manage events:read messages:read")
+        delay = self._interval
         while True:
             try:
-                await self._reader.poll()
+                installation = await delivery.provision_installation(
+                    request, idempotency_key=f"links.activation:{settings.delivery_client_id}"
+                )
+                break
+            except NotificationsRequestError as error:
+                if error.outcome == "rejected" and error.status_code != 429:
+                    raise
+                get_logger(__name__).warning(
+                    "Delivery installation unavailable", extra={"status": error.status_code}
+                )
+                await asyncio.sleep(max(delay, (error.retry_after_ms or 0) / 1000))
+                delay = min(delay * 2, 60)
+        if (
+            installation.purpose != request.purpose
+            or installation.channel.options != request.channel.options
+            or installation.channel.name != "email"
+        ):
+            raise ValueError("Delivery returned a different activation route")
+        inbox = PostgresEventInbox(
+            settings.database_url.get_secret_value(),
+            scope=event_partition_key(
+                installation.consumer_id, beneficiary.business_id, beneficiary.organization_id
+            ),
+        )
+        reader = DeliveryFeedReader(
+            client=delivery, beneficiary=beneficiary, inbox=inbox, apply=self._queue.apply_delivery
+        )
+        while True:
+            try:
+                await reader.poll()
             except NotificationsFeedError as error:
                 if error.code is not None:
                     raise
@@ -105,9 +140,12 @@ class WorkerRuntime:
                     "Activation queue sample failed",
                     extra={"error_type": type(error).__name__},
                 )
+            workflow = ActivationEmailsWorkflow(
+                self._queue, self._client("messages:create messages:read"), self._telemetry
+            )
             # A claimed submission can finish and bind its receipt after the deadline.
             for _ in range(16):
-                if monotonic() >= deadline or not await self._workflow.run_once():
+                if monotonic() >= deadline or not await workflow.run_once():
                     break
         finally:
             try:

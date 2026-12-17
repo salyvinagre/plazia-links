@@ -92,7 +92,6 @@ def test_ordered_deployment_projection_is_consumed_by_each_runtime(
     stack = ComposeStackConfig.from_mapping(selected.release.values["stack"], env=env)
     assert set(stack.unit_required_env["runtime"]) == {
         "PLZK_WORKER_DELIVERY_ORIGIN",
-        "PLZK_WORKER_DELIVERY_CONSUMER_ID",
         "PLZK_WORKER_DELIVERY_SENDER",
     }
     configurations = ReleaseConfiguration.from_sequence(
@@ -175,7 +174,7 @@ def test_provider_claim_keeps_owner_api_worker_credentials_distinct():
     assert provision.claims[0].owner == "salyvinagre/plazia-links"
 
 
-@pytest.mark.parametrize("environment", ["dev", "pr-42", "production"])
+@pytest.mark.parametrize("environment", ["dev", "pr-42", "mvp", "production"])
 def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
     from urllib.parse import urlsplit
 
@@ -207,7 +206,20 @@ def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
     )
     assert document.business.name == session["business_name"]
     assert document.environments[0].name == session["environment_name"]
-    assert not document.organizations and not document.installations
+    (organization,) = document.organizations
+    assert organization.is_default and not document.installations
+    assert document.applications[1].organization == organization.ref
+    assert document.applications[0].organization is None
+    reference = resources["api_reference"]
+    assert reference["api_id"] == document.grants[1].api.selector
+    assert set(reference["scopes"]) == {binding.selector for binding in document.grants[1].scopes}
+    assert set(reference["scopes"].values()) == {
+        "messages:create",
+        "messages:read",
+        "events:read",
+        "delivery_installations:manage",
+    }
+    assert all(output.missing == "fail" for output in document.outputs)
     client, api, grant = document.applications[0], document.apis[0], document.grants[0]
     origin = IdentitySettings(public_base_url=selected.application_origin)
     assert client.redirect_urls == [origin.redirect_uri]
@@ -304,7 +316,6 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
         "PLZK_IDENTITY_ISSUER",
         "PLZK_WORKER_DELIVERY_ORIGIN",
         "PLZK_WORKER_DELIVERY_AUDIENCE",
-        "PLZK_WORKER_DELIVERY_CONSUMER_ID",
         "PLZK_WORKER_DELIVERY_BUSINESS_ID",
         "PLZK_WORKER_DELIVERY_ORGANIZATION_ID",
         "PLZK_WORKER_DELIVERY_SENDER",
@@ -379,10 +390,32 @@ def test_printer_preview_enables_only_the_remote_links_release(environment):
     dependencies = DependencyCatalog.from_repo(ROOT).for_plan(environment, DependencyPhase.BEFORE)
     (identity,) = (dependency for dependency in dependencies if dependency.name == "identity")
     assert not identity.lifecycle
-    assert "PLZK_OPENFGA_MODEL_ID" not in identity.secret_outputs
+    assert identity.secret_outputs["PLZK_OPENFGA_MODEL_ID"] == "PLZI_AUTHZ_MODEL_ID"
     assert "PLZK_OPENFGA_MODEL_ID" in remote.required_secrets
     steps = remote.release.values["stack"]["up"]["steps"]
     assert all(step["kind"] != "secrets_ensure" for step in steps)
+
+
+def test_mvp_projects_the_registered_worker_into_remote_compose():
+    from plazia_tooling.release.plans import ReleaseExpansion
+
+    selected = ReleaseConfig.from_repo(ROOT).resolve(environment="mvp", destination="remote")
+    assert selected.target.values["deploy_dir"] == "/var/tmp/plazia-links"
+    values = selected.release.values
+    stack = values["stack"]["env"]
+    assert stack["PLZK_WORKER_DELIVERY_ORIGIN"] == "https://b9-notifications:8130"
+    assert stack["PLZK_WORKER_DELIVERY_AUDIENCE"] == "https://127.0.0.1:8130/api/v1"
+    outputs = {
+        "PLZK_WORKER_DELIVERY_BUSINESS_ID": "business",
+        "PLZK_WORKER_DELIVERY_ORGANIZATION_ID": "organization",
+        "PLZK_WORKER_DELIVERY_CLIENT_ID": "client",
+    }
+    projected = ReleaseExpansion.string_mapping(
+        values["remote"]["env"], env=outputs, label="Links remote environment"
+    )
+    assert outputs.items() <= projected.items()
+    assert "PLZK_WORKER_DELIVERY_CLIENT_SECRET" not in projected
+    assert "PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK" not in projected
 
 
 @pytest.mark.parametrize("database_id", ("links-a", "links-b"))

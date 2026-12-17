@@ -156,7 +156,6 @@ def worker_settings():
     settings = worker.WorkerSettings(
         database_url="postgresql://worker",
         delivery_origin="https://delivery.example",
-        delivery_consumer_id=str(DeliveryConsumerId.new()),
         delivery_business_id=str(BusinessId.new()),
         delivery_sender="links@example.test",
         delivery_client_id="links",
@@ -207,7 +206,11 @@ async def test_worker_keeps_the_delivery_audience_on_private_transport(
     monkeypatch.setattr(worker, "SchemaAuthority", Mock())
     monkeypatch.setattr(worker, "build_telemetry", Mock())
     monkeypatch.setattr(worker, "PostgresDeliveryQueue", Mock(return_value=AsyncMock()))
-    await worker.WorkerRuntime(settings, public).run(cleanup=True)
+    workflow = AsyncMock()
+    workflow.run_once.return_value = False
+    monkeypatch.setattr(worker, "ActivationEmailsWorkflow", Mock(return_value=workflow))
+    await worker.WorkerRuntime(settings, public).run()
+    assert client.call_args.kwargs["scope"] == "messages:create messages:read"
     assert client.call_args.kwargs["base_url"] == settings.delivery_origin
     assert client.call_args.kwargs["audience"] == (audience or None)
 
@@ -276,11 +279,49 @@ async def test_receipt_reader_stops_without_starting_scheduled_jobs(monkeypatch,
     monkeypatch.setattr(worker, "PostgresDeliveryQueue", lambda *args, **kwargs: queue)
     monkeypatch.setattr(worker, "ActivationEmailsWorkflow", lambda *args: workflow)
     monkeypatch.setattr(worker, "DeliveryFeedReader", lambda **kwargs: reader)
+    delivery = AsyncMock()
+    consumer_id = str(DeliveryConsumerId.new())
+
+    pause = AsyncMock()
+    monkeypatch.setattr(worker.asyncio, "sleep", pause)
+
+    async def provision(request, *, idempotency_key):
+        assert request.purpose == "links.activation"
+        assert request.channel.name == "email"
+        assert request.channel.options.sender == "links@example.test"
+        assert idempotency_key == "links.activation:links"
+        if delivery.provision_installation.await_count <= 2:
+            raise worker.NotificationsRequestError(
+                "no worker", outcome="ambiguous", status_code=503
+            )
+        return Mock(purpose=request.purpose, channel=request.channel, consumer_id=consumer_id)
+
+    delivery.provision_installation.side_effect = provision
+    client = Mock(return_value=delivery)
+    monkeypatch.setattr(worker.NotificationsClient, "from_identity", client)
+    inbox = Mock()
+    monkeypatch.setattr(worker, "PostgresEventInbox", inbox)
     reader.poll.side_effect = asyncio.CancelledError
 
     with pytest.raises(asyncio.CancelledError):
         await worker.WorkerRuntime(*worker_settings).run(read_events=True)
 
+    assert [call.args[0] for call in pause.await_args_list] == [
+        worker_settings[0].interval,
+        worker_settings[0].interval * 2,
+    ]
+    assert "messages:create" not in client.call_args.kwargs["scope"]
+    assert inbox.call_args.kwargs["scope"] == worker.event_partition_key(
+        consumer_id, worker_settings[0].delivery_business_id, None
+    )
     reader.poll.assert_awaited_once()
     workflow.run_once.assert_not_awaited()
     queue.cleanup.assert_not_awaited()
+
+    delivery.provision_installation.side_effect = worker.NotificationsRequestError(
+        "denied", outcome="rejected", status_code=403
+    )
+    with pytest.raises(worker.NotificationsRequestError, match="denied"):
+        await worker.WorkerRuntime(*worker_settings).run(read_events=True)
+    assert pause.await_count == 2
+    reader.poll.assert_awaited_once()
