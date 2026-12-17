@@ -287,7 +287,7 @@ delivery:
         - PLZK_WORKER_DELIVERY_SENDER
         - PLZ_PKI_ROOT_FINGERPRINT
         - PLZ_PKI_CA_URL
-        dependencies: [plazia-postgres-links, identity, sessions]
+        dependencies: [plazia-postgres-links, identity, sessions, delivery]
       production:
         kind: production
         configuration:
@@ -308,6 +308,14 @@ delivery:
         <<: *remote
         deploy_dir: /var/tmp/plazia-links
   dependencies:
+    delivery:
+      repository: ../plazia
+      component: delivery
+      phase: before
+      lifecycle: false
+      outputs:
+        PLZK_WORKER_DELIVERY_ORIGIN: PLZD_CLIENT_ORIGIN
+        PLZK_WORKER_DELIVERY_AUDIENCE: PLZD_RESOURCE
     sessions:
       phase: before
       infrastructure:

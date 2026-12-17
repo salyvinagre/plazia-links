@@ -170,6 +170,7 @@ def test_provider_claim_keeps_owner_api_worker_credentials_distinct():
         "plazia-postgres-links",
         "identity",
         "sessions",
+        "delivery",
     ]
     parsed = DependencyConfig.from_mapping("plazia-postgres-links", dependency, repo_root=ROOT)
     assert parsed.infrastructure is not None
