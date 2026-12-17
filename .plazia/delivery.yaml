@@ -176,6 +176,7 @@ delivery:
         - ${PLZ_POSTGRES_NETWORK}
         env:
           PLZK_IDENTITY_PUBLIC_BASE_URL: https://${PLZ_RELEASE_HOSTNAME}
+          PLZK_WORKER_DELIVERY_AUDIENCE: ${PLZK_WORKER_DELIVERY_AUDIENCE:-}
         units:
           runtime:
           - schema-prepare

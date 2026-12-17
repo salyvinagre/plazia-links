@@ -103,6 +103,10 @@ It applies Delivery receipts to the admitted beneficiary partition and resumes
 from the durable inbox checkpoint. Configure the Delivery origin, consumer ID,
 beneficiary and sender through `PLZK_WORKER_` settings. Identity enrollment
 provides the dedicated client credentials and DPoP key.
+If private routing uses a different OAuth audience, set
+`PLZK_WORKER_DELIVERY_AUDIENCE` to the resource registered in Identity.
+The worker still connects to `PLZK_WORKER_DELIVERY_ORIGIN`. By default the
+client appends `/api/v1` to that origin for the audience.
 The worker replays the frozen activation intent and idempotency key after
 an uncertain response. Remote admission and provider acceptance are separate.
 

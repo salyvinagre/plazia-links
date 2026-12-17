@@ -74,6 +74,7 @@ class WorkerSettings(ServiceSettings):
     model_config = SettingsConfigDict(env_prefix="PLZK_WORKER_")
     section: ClassVar[str] = "worker"
     delivery_origin: str = ""
+    delivery_audience: str = ""
     delivery_consumer_id: str = ""
     delivery_business_id: str = ""
     delivery_organization_id: str = ""

@@ -193,6 +193,25 @@ async def test_job_failure_closes_telemetry_and_can_be_retried(
     assert "subscriber@example.com" not in caplog.text
 
 
+@pytest.mark.parametrize("audience", ["", "https://delivery.example/api/v1"])
+async def test_worker_keeps_the_delivery_audience_on_private_transport(
+    monkeypatch, worker_settings, audience
+):
+    import worker.run as worker
+
+    settings, public = worker_settings
+    settings.delivery_origin = "https://notifications.internal"
+    settings.delivery_audience = audience
+    client = Mock()
+    monkeypatch.setattr(worker.NotificationsClient, "from_identity", client)
+    monkeypatch.setattr(worker, "SchemaAuthority", Mock())
+    monkeypatch.setattr(worker, "build_telemetry", Mock())
+    monkeypatch.setattr(worker, "PostgresDeliveryQueue", Mock(return_value=AsyncMock()))
+    await worker.WorkerRuntime(settings, public).run(cleanup=True)
+    assert client.call_args.kwargs["base_url"] == settings.delivery_origin
+    assert client.call_args.kwargs["audience"] == (audience or None)
+
+
 @pytest.mark.parametrize("cleanup", [False, True])
 async def test_job_runs_a_bounded_batch_or_retention(monkeypatch, cleanup, worker_settings):
     import worker.run as worker

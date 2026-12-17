@@ -303,6 +303,7 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
         "PLZ_PKI_ROOT_FINGERPRINT",
         "PLZK_IDENTITY_ISSUER",
         "PLZK_WORKER_DELIVERY_ORIGIN",
+        "PLZK_WORKER_DELIVERY_AUDIENCE",
         "PLZK_WORKER_DELIVERY_CONSUMER_ID",
         "PLZK_WORKER_DELIVERY_BUSINESS_ID",
         "PLZK_WORKER_DELIVERY_ORGANIZATION_ID",

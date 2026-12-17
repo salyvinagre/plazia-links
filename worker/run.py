@@ -58,6 +58,7 @@ class WorkerRuntime:
         self._identity_http = HttpxClient(follow_redirects=False)
         delivery = NotificationsClient.from_identity(
             base_url=settings.delivery_origin,
+            audience=settings.delivery_audience or None,
             client=self._http,
             identity=IdentityHttpTransport(base_url=origin.issuer, client=self._identity_http),
             private_jwk=json.loads(settings.delivery_dpop_private_jwk.get_secret_value()),
