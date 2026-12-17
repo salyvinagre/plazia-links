@@ -312,7 +312,7 @@ delivery:
       phase: before
       lifecycle: false
       outputs:
-        PLZK_WORKER_DELIVERY_ORIGIN: PLZD_CLIENT_ORIGIN
+        PLZK_WORKER_DELIVERY_ORIGIN: PLZD_ORIGIN
         PLZK_WORKER_DELIVERY_AUDIENCE: PLZD_RESOURCE
     sessions:
       phase: before
