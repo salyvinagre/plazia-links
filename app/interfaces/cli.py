@@ -84,7 +84,11 @@ class OperatorCli:
                 (
                     CommandOption("--operation-id", required=True),
                     CommandOption("--control-revision", required=True, value_type=int),
-                    CommandOption("--action", required=True, choices=("prepare", "verify")),
+                    CommandOption(
+                        "--action",
+                        required=True,
+                        choices=("prepare", "verify", "fence-check", "fence"),
+                    ),
                 )
                 if self.action == "release-qualify"
                 else ()
@@ -158,7 +162,10 @@ class OperatorCli:
         revision = invocation.optional_int("control_revision")
         if revision is None or revision < 0:
             raise CommandError("The control revision must be nonnegative")
-        status = SchemaAuthority(settings.database_url.get_secret_value()).check()
+        authority = SchemaAuthority(settings.database_url.get_secret_value())
+        status = authority.check()
+        if invocation.str("action") == "fence":
+            authority.require_drained()
         evidence = json.dumps(asdict(status), sort_keys=True, separators=(",", ":")).encode()
         result = {
             "version": 1,

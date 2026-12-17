@@ -92,6 +92,7 @@ delivery:
         qualify:
         - name: runtime
           service: schema-finish
+          preview_fence: true
           image_selector: PLZK_IMAGE
           arguments:
           - plazia-links

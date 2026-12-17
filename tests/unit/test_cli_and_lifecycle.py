@@ -109,3 +109,23 @@ async def test_redis_runtime_uses_shared_secret_pool_and_closes_once(monkeypatch
     await redis.close_redis()
     await redis.close_redis()
     pool.disconnect.assert_awaited_once()
+
+
+@pytest.mark.parametrize("action", ["fence-check", "fence"])
+def test_preview_fence_checks_outstanding_notifications(monkeypatch, action, capsys):
+    import json
+    from uuid import uuid4
+
+    from app.platform.persistence.schema import SchemaStatus
+
+    settings = Mock(database_id=str(uuid4()))
+    authority = Mock()
+    authority.check.return_value = SchemaStatus("9", (), ())
+    monkeypatch.setattr(cli, "OwnerSettings", lambda: settings)
+    monkeypatch.setattr(cli, "SchemaAuthority", lambda _: authority)
+    invocation = Mock()
+    invocation.str.side_effect = {"operation_id": str(uuid4()), "action": action}.__getitem__
+    invocation.optional_int.return_value = 11
+    OperatorCli._qualify(invocation)
+    assert authority.require_drained.call_count == int(action == "fence")
+    assert json.loads(capsys.readouterr().out)["action"] == action

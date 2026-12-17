@@ -163,6 +163,22 @@ class SchemaAuthority:
             self._require_runtime_roles(connection, roles)
             return self._status(connection, roles)
 
+    def require_drained(self) -> None:
+        with self._connection() as (db, _):
+            db.execute("SET LOCAL row_security = off")
+            if db.execute("""
+                SELECT EXISTS (SELECT FROM platform.activation_emails WHERE sent_at IS NULL)
+                    OR EXISTS (SELECT FROM platform.integration_event_receipts
+                               WHERE outcome <> 'applied')
+                    OR EXISTS (SELECT FROM platform.integration_event_checkpoints
+                               WHERE blocked_reason IS NOT NULL)
+                    OR EXISTS (SELECT FROM links.subscriptions s
+                               JOIN links.links l ON l.id=s.link_id
+                                AND l.organization_id=s.organization_id
+                               WHERE l.is_active AND l.destination_url IS NULL)
+                """).fetchone() != (False,):
+                raise SchemaError("Links still has pending notifications or a blocked reader")
+
     def check(self, *, runtime: Literal["app", "worker"] | None = None) -> SchemaStatus:
         """Read and verify the current Flyway schema state."""
 
