@@ -90,10 +90,12 @@ def test_ordered_deployment_projection_is_consumed_by_each_runtime(
     env = {"RELEASE_ISOLATED": "1"} if environment == "isolated" else {}
     selected = config.resolve(environment=environment, env=env)
     stack = ComposeStackConfig.from_mapping(selected.release.values["stack"], env=env)
-    assert set(stack.unit_required_env["runtime"]) == {
-        "PLZK_WORKER_DELIVERY_ORIGIN",
-        "PLZK_WORKER_DELIVERY_SENDER",
-    }
+    if environment != "production":
+        assert {
+            "PLZK_WORKER_DELIVERY_ORIGIN",
+            "PLZK_WORKER_DELIVERY_AUDIENCE",
+            "PLZK_WORKER_DELIVERY_SENDER",
+        } <= set(selected.required_env)
     configurations = ReleaseConfiguration.from_sequence(
         selected.release.values["configuration"],
         env={},
@@ -119,13 +121,15 @@ def test_ordered_deployment_projection_is_consumed_by_each_runtime(
     assert remote.enabled == (environment != "production")
 
 
-@pytest.mark.parametrize("environment", ["pr-42", "production"])
+@pytest.mark.parametrize("environment", ["preview", "production"])
 def test_public_routing_and_process_origins_share_the_retained_environment(environment):
     from plazia_tooling.release.plans import ReleaseExpansion
 
     config = ReleaseConfig.from_repo(ROOT)
     selected = config.resolve(environment=environment, env={})
-    expected = "links.liberalia.net" if environment == "production" else "links-pr-42.liberalia.net"
+    expected = (
+        "links.liberalia.net" if environment == "production" else "links-preview.liberalia.net"
+    )
     assert selected.application_host == expected
     assert selected.application_origin == "https://" + expected
     context = config.context_env(selected)
@@ -152,7 +156,7 @@ def test_provider_claim_keeps_owner_api_worker_credentials_distinct():
         root["delivery"]["infrastructure"]["capabilities"]["postgres"]["postgres"]
     )
     claim = provider.select(["links"], owner="salyvinagre/plazia-links")[0]
-    first, second = (claim.scoped(name) for name in ("pr-42", "production"))
+    first, second = (claim.scoped(name) for name in ("preview", "production"))
     assert {role.name for role in first.roles}.isdisjoint(role.name for role in second.roles)
     assert len({role.secret for role in first.roles}) == 3
     for role in first.roles:
@@ -161,7 +165,7 @@ def test_provider_claim_keeps_owner_api_worker_credentials_distinct():
     declared = yaml.safe_load((ROOT / ".plazia/delivery.yaml").read_text())
     dependency = declared["delivery"]["dependencies"]["plazia-postgres-links"]
     assert set(dependency["secret_outputs"].values()) == set(claim.secret_outputs)
-    selected = ReleaseConfig.from_repo(ROOT).resolve(environment="pr-42", env={})
+    selected = ReleaseConfig.from_repo(ROOT).resolve(environment="preview", env={})
     assert selected.release.values["dependencies"] == [
         "plazia-postgres-links",
         "identity",
@@ -169,12 +173,14 @@ def test_provider_claim_keeps_owner_api_worker_credentials_distinct():
     ]
     parsed = DependencyConfig.from_mapping("plazia-postgres-links", dependency, repo_root=ROOT)
     assert parsed.infrastructure is not None
-    provision = parsed.infrastructure.resolve(release_environment="pr-42", label="Links PostgreSQL")
+    provision = parsed.infrastructure.resolve(
+        release_environment="preview", label="Links PostgreSQL"
+    )
     assert provision.selection.environment == "preview"
     assert provision.claims[0].owner == "salyvinagre/plazia-links"
 
 
-@pytest.mark.parametrize("environment", ["dev", "pr-42", "mvp", "production"])
+@pytest.mark.parametrize("environment", ["dev", "preview", "mvp", "production"])
 def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
     from urllib.parse import urlsplit
 
@@ -342,7 +348,7 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
         == "service_completed_successfully"
     )
     remote = ReleaseConfig.from_repo(ROOT).resolve(
-        environment="pr-42", destination="remote", env={}
+        environment="preview", destination="remote", env={}
     )
     assert remote.release.values["stack"]["env"]["PLZK_FLYWAY_PROJECT"] == "./flyway"
     (artifact,) = ReleaseRemoteComposeArtifact.from_sequence(
@@ -352,23 +358,38 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
     assert artifact.source_path(ROOT).joinpath("migrations/V2__pool_management.sql").is_file()
 
 
-def test_release_captures_activation_and_retention_for_the_runtime_unit():
+@pytest.mark.parametrize("unit", ["", "runtime"])
+@pytest.mark.parametrize("environment", ["mvp", "preview"])
+def test_release_captures_activation_and_retention(environment, unit):
+    from plazia_tooling.release.hooks import ReleaseHookExecution
     from plazia_tooling.release.hooks.command import ReleaseHookCommand
 
-    selected = ReleaseConfig.from_repo(ROOT).resolve(environment="id-7", destination="remote")
+    selected = ReleaseConfig.from_repo(ROOT).resolve(environment=environment, destination="remote")
     image = "example.invalid/links@sha256:" + "a" * 64
     jobs = ReleaseHookCommand.capture(
         repo_root=ROOT,
         selection=selected,
         environment={"PLZK_IMAGE": image, "PLZK_SCHEMA_DATABASE_ID": "fixture-links-db"},
-        unit="runtime",
+        unit=unit,
         operations=True,
     )
     assert jobs is not None
+    assert {job.name for job in jobs} == {
+        name
+        for name, _, config in ReleaseHookExecution.configs(
+            selected.release, unit=unit, section="operations"
+        )
+        if config["scheduled"]
+    }
     assert {job.name: job.arguments for job in jobs} == {
         "links-activation-email": ("python", "-m", "worker.run"),
         "links-subscription-cleanup": ("python", "-m", "worker.run", "--cleanup"),
     }
+    assert {job.name: job.scheduled for job in jobs} == {
+        "links-activation-email": "@every 2m",
+        "links-subscription-cleanup": "@daily",
+    }
+    assert all(ReleaseHookCommand.from_payload(job.to_payload()) == job for job in jobs)
     assert all(job.service == "activation-email" and job.inputs["image"] == image for job in jobs)
 
 
@@ -396,15 +417,13 @@ def test_printer_preview_enables_only_the_remote_links_release(environment):
     assert all(step["kind"] != "secrets_ensure" for step in steps)
 
 
-def test_mvp_projects_the_registered_worker_into_remote_compose():
+@pytest.mark.parametrize("environment", ["mvp", "preview"])
+def test_release_projects_the_registered_worker_into_remote_compose(environment):
     from plazia_tooling.release.plans import ReleaseExpansion
 
-    selected = ReleaseConfig.from_repo(ROOT).resolve(environment="mvp", destination="remote")
-    assert selected.target.values["deploy_dir"] == "/var/tmp/plazia-links"
+    selected = ReleaseConfig.from_repo(ROOT).resolve(environment=environment, destination="remote")
     values = selected.release.values
-    stack = values["stack"]["env"]
-    assert stack["PLZK_WORKER_DELIVERY_ORIGIN"] == "https://b9-notifications:8130"
-    assert stack["PLZK_WORKER_DELIVERY_AUDIENCE"] == "https://127.0.0.1:8130/api/v1"
+    assert not any(key.startswith("PLZK_WORKER_DELIVERY_") for key in values["stack"]["env"])
     outputs = {
         "PLZK_WORKER_DELIVERY_BUSINESS_ID": "business",
         "PLZK_WORKER_DELIVERY_ORGANIZATION_ID": "organization",

@@ -178,7 +178,6 @@ delivery:
         - ${PLZ_POSTGRES_NETWORK}
         env:
           PLZK_IDENTITY_PUBLIC_BASE_URL: https://${PLZ_RELEASE_HOSTNAME}
-          PLZK_WORKER_DELIVERY_AUDIENCE: ${PLZK_WORKER_DELIVERY_AUDIENCE:-https://api.delivery{environment.subdomain}liberalia.net/api/v1}
         units:
           runtime:
           - schema-prepare
@@ -187,10 +186,6 @@ delivery:
           - api
           - activation-email
           - delivery-reader
-        unit_required_env:
-          runtime:
-          - PLZK_WORKER_DELIVERY_ORIGIN
-          - PLZK_WORKER_DELIVERY_SENDER
         up:
           steps:
           - kind: compose
@@ -205,11 +200,13 @@ delivery:
         links-activation-email:
           provider: links-activation-email
           module: tools.jobs
-          units: [runtime]
+          scheduled: "@every 2m"
+          units: ["", runtime]
         links-subscription-cleanup:
           provider: links-subscription-cleanup
           module: tools.jobs
-          units: [runtime]
+          scheduled: "@daily"
+          units: ["", runtime]
       hooks:
         links-identity-session:
           provider: identity-session
@@ -267,13 +264,6 @@ delivery:
     environments:
       mvp:
         execution: {remote: mvp}
-        stack:
-          env:
-            PLZK_IDENTITY_MACHINE_ISSUERS: '["https://tradescale.{environment.prefix}liberalia.net"]'
-            PLZK_IDENTITY_WAITING_TITLE_ES: Estamos preparando tu compra
-            PLZK_WORKER_DELIVERY_ORIGIN: https://b9-notifications:8130
-            PLZK_WORKER_DELIVERY_AUDIENCE: https://127.0.0.1:8130/api/v1
-            PLZK_WORKER_DELIVERY_SENDER: hello@liberalia.net
       id-8:
         destinations:
           local:
@@ -292,6 +282,9 @@ delivery:
         required_env:
         - PLZK_OPENFGA_URL
         - PLZK_IDENTITY_MACHINE_ISSUERS
+        - PLZK_WORKER_DELIVERY_ORIGIN
+        - PLZK_WORKER_DELIVERY_AUDIENCE
+        - PLZK_WORKER_DELIVERY_SENDER
         - PLZ_PKI_ROOT_FINGERPRINT
         - PLZ_PKI_CA_URL
         dependencies: [plazia-postgres-links, identity, sessions]
@@ -307,13 +300,12 @@ delivery:
       local:
         kind: local-compose
         backend_network: plazia-edge
-      remote:
+      remote: &remote
         kind: remote-compose
         backend_network: plazia-edge
         deploy_dir: /var/tmp/plazia
       mvp:
-        kind: remote-compose
-        backend_network: plazia-edge
+        <<: *remote
         deploy_dir: /var/tmp/plazia-links
   dependencies:
     sessions:

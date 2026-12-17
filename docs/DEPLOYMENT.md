@@ -95,8 +95,18 @@ Schema, Identity and scheduled-job admission have separate evidence.
 
 ## Worker and Delivery
 
-Bind `links-activation-email` and `links-subscription-cleanup` through the
-release controller. Compose uses the retained image and the zero-replica
+The full preview release and its `runtime` unit both admit
+`links-activation-email` every two minutes and `links-subscription-cleanup`
+daily. The existing [release controller](../../plazia/ops/compose/nats/README.md)
+binds both to the admission. Check the active plan for both operation names and
+the current release ID. A missing controller binding blocks the deployment.
+
+Root selects the transport, OAuth audience, sender and trusted issuers. Keep
+these inputs out of the application environment file. A private endpoint can
+have an independently registered audience. Identity resolves the exact resource
+and scopes before startup. Check provider readiness separately.
+
+Compose uses the retained image and the zero-replica
 `activation-email` service. Kubernetes uses native Jobs. A native delivery
 invocation is `uv run --locked python -m worker.run`. Use `--cleanup`
 for a separate retention invocation. Delivery starts up to 16 attempts and
