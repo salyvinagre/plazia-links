@@ -1,7 +1,7 @@
 [app]
 rate_limit_enabled = true
 trusted_proxy_ips = []
-telemetry_export_driver = "noop"
+telemetry_export_driver = "otel"
 
 [identity]
 machine_issuers = []
@@ -9,4 +9,4 @@ allow_insecure_loopback = false
 
 [worker]
 interval = 5
-telemetry_export_driver = "noop"
+telemetry_export_driver = "otel"

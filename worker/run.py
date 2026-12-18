@@ -116,12 +116,12 @@ class WorkerRuntime:
         )
         while True:
             try:
-                await reader.poll()
+                await reader.follow()
             except NotificationsFeedError as error:
                 if error.code is not None:
                     raise
                 get_logger(__name__).warning("Delivery feed temporarily unavailable")
-            await asyncio.sleep(self._interval)
+                await asyncio.sleep(self._interval)
 
     async def run(self, *, cleanup: bool = False, read_events: bool = False) -> None:
         budget = 90.0

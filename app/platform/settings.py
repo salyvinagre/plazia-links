@@ -51,6 +51,10 @@ class ServiceSettings(RuntimeSettings):
     environment: str = "development"
     telemetry_export_driver: Literal["noop", "otel"] = "noop"
     telemetry_otlp_endpoint: str = ""
+    telemetry_otlp_logs_endpoint: str = ""
+    telemetry_otlp_metrics_endpoint: str = ""
+    telemetry_otlp_traces_endpoint: str = ""
+    telemetry_otlp_headers: SecretStr = Field(default=SecretStr(""), exclude=True, repr=False)
     telemetry_otlp_timeout_seconds: float = Field(default=5, gt=0, le=30)
     telemetry_metric_export_interval_millis: int = Field(default=10000, ge=1000)
 

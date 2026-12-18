@@ -169,6 +169,7 @@ def test_provider_claim_keeps_owner_api_worker_credentials_distinct():
     assert selected.release.values["dependencies"] == [
         "plazia-postgres-links",
         "identity",
+        "plazia-observability-preview",
         "sessions",
         "delivery",
     ]
@@ -318,6 +319,9 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
         assert services[name]["networks"] == ["postgres"]
     worker = services["activation-email"]["environment"]
     assert set(worker) == {
+        "PLZK_WORKER_TELEMETRY_OTLP_LOGS_ENDPOINT",
+        "PLZK_WORKER_TELEMETRY_OTLP_METRICS_ENDPOINT",
+        "PLZK_WORKER_TELEMETRY_OTLP_TRACES_ENDPOINT",
         "PLZ_PKI_CA_URL",
         "PLZ_PKI_ROOT_FINGERPRINT",
         "PLZK_IDENTITY_ISSUER",

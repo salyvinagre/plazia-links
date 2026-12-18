@@ -305,7 +305,7 @@ async def test_receipt_reader_stops_without_starting_scheduled_jobs(monkeypatch,
     monkeypatch.setattr(worker.NotificationsClient, "from_identity", client)
     inbox = Mock()
     monkeypatch.setattr(worker, "PostgresEventInbox", inbox)
-    reader.poll.side_effect = asyncio.CancelledError
+    reader.follow.side_effect = asyncio.CancelledError
 
     with pytest.raises(asyncio.CancelledError):
         await worker.WorkerRuntime(*worker_settings).run(read_events=True)
@@ -318,7 +318,7 @@ async def test_receipt_reader_stops_without_starting_scheduled_jobs(monkeypatch,
     assert inbox.call_args.kwargs["scope"] == worker.event_partition_key(
         consumer_id, worker_settings[0].delivery_business_id, None
     )
-    reader.poll.assert_awaited_once()
+    reader.follow.assert_awaited_once()
     workflow.run_once.assert_not_awaited()
     queue.cleanup.assert_not_awaited()
 
@@ -328,4 +328,4 @@ async def test_receipt_reader_stops_without_starting_scheduled_jobs(monkeypatch,
     with pytest.raises(worker.NotificationsRequestError, match="denied"):
         await worker.WorkerRuntime(*worker_settings).run(read_events=True)
     assert pause.await_count == 2
-    reader.poll.assert_awaited_once()
+    reader.follow.assert_awaited_once()

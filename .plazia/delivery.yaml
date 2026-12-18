@@ -85,7 +85,7 @@ delivery:
     registry_provider: tools.environment:build_registry
     common:
       enabled: false
-      dependencies: [plazia-postgres-links, identity]
+      dependencies: [plazia-postgres-links, identity, 'plazia-observability-{policy.kind}']
       owner_lifecycle:
         stateless: false
         capabilities: [database]
@@ -159,16 +159,22 @@ delivery:
         schema-finish:
         - PLZK_SCHEMA_DATABASE_URL
         api:
+        - PLZK_TELEMETRY_OTLP_HEADERS
         - PLZK_DATABASE_URL
         - PLZK_REDIS_URL
         - PLZK_OPENFGA_STORE_ID
         - PLZK_OPENFGA_MODEL_ID
         - PLZK_IDENTITY_CLIENT_SECRET
         activation-email: &delivery-secrets
+        - PLZK_TELEMETRY_OTLP_HEADERS
         - PLZK_WORKER_DATABASE_URL
         - PLZK_WORKER_DELIVERY_CLIENT_SECRET
         - PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK
         delivery-reader: *delivery-secrets
+      secret_environment:
+        activation-email: &worker-export
+          PLZK_WORKER_TELEMETRY_OTLP_HEADERS_FILE: PLZK_TELEMETRY_OTLP_HEADERS
+        delivery-reader: *worker-export
       required_env:
       - PLZK_OPENFGA_URL
       stack:
@@ -284,7 +290,7 @@ delivery:
         - PLZK_WORKER_DELIVERY_SENDER
         - PLZ_PKI_ROOT_FINGERPRINT
         - PLZ_PKI_CA_URL
-        dependencies: [plazia-postgres-links, identity, sessions, delivery]
+        dependencies: [plazia-postgres-links, identity, 'plazia-observability-{policy.kind}', sessions, delivery]
       production:
         kind: production
         configuration:
@@ -302,6 +308,29 @@ delivery:
         backend_network: plazia-edge
         deploy_dir: /var/tmp/plazia
   dependencies:
+    plazia-observability-production: &passive-observability
+      infrastructure:
+        repository: ../plazia-operations
+        capability: observability-production
+      lifecycle: false
+      phase: before
+      outputs:
+        PLZK_TELEMETRY_OTLP_LOGS_ENDPOINT: PLZO_OBSERVABILITY_OTLP_LOGS_ENDPOINT
+        PLZK_TELEMETRY_OTLP_METRICS_ENDPOINT: PLZO_OBSERVABILITY_OTLP_METRICS_ENDPOINT
+        PLZK_TELEMETRY_OTLP_TRACES_ENDPOINT: PLZO_OBSERVABILITY_OTLP_TRACES_ENDPOINT
+      secret_outputs:
+        PLZK_TELEMETRY_OTLP_HEADERS: PLZO_OBSERVABILITY_OTLP_HEADERS
+    plazia-observability-preview:
+      <<: *passive-observability
+      infrastructure:
+        repository: ../plazia-operations
+        capability: collector-preview
+      outputs:
+        PLZK_TELEMETRY_OTLP_LOGS_ENDPOINT: PLZO_COLLECTOR_OTLP_LOGS_ENDPOINT
+        PLZK_TELEMETRY_OTLP_METRICS_ENDPOINT: PLZO_COLLECTOR_OTLP_METRICS_ENDPOINT
+        PLZK_TELEMETRY_OTLP_TRACES_ENDPOINT: PLZO_COLLECTOR_OTLP_TRACES_ENDPOINT
+      secret_outputs:
+        PLZK_TELEMETRY_OTLP_HEADERS: PLZO_COLLECTOR_OTLP_HEADERS
     delivery:
       repository: ../plazia
       component: delivery

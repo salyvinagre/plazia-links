@@ -9,6 +9,9 @@ services:
     entrypoint: [/bin/sh, /usr/local/bin/step-tls, root]
     command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, '8000', --no-access-log, --no-proxy-headers]
     environment:
+      PLZK_TELEMETRY_OTLP_LOGS_ENDPOINT: ${PLZK_TELEMETRY_OTLP_LOGS_ENDPOINT:?Operations binding required}
+      PLZK_TELEMETRY_OTLP_METRICS_ENDPOINT: ${PLZK_TELEMETRY_OTLP_METRICS_ENDPOINT:?Operations binding required}
+      PLZK_TELEMETRY_OTLP_TRACES_ENDPOINT: ${PLZK_TELEMETRY_OTLP_TRACES_ENDPOINT:?Operations binding required}
       PLZ_PKI_CA_URL: ${PLZ_PKI_CA_URL:?CA binding required}
       PLZ_PKI_ROOT_FINGERPRINT: ${PLZ_PKI_ROOT_FINGERPRINT:?CA root fingerprint required}
       PLZK_IDENTITY_WAITING_TITLE_ES:
@@ -18,6 +21,9 @@ services:
     entrypoint: [/bin/sh, /usr/local/bin/step-tls, root]
     networks: [postgres, plazia-services]
     environment:
+      PLZK_WORKER_TELEMETRY_OTLP_LOGS_ENDPOINT: ${PLZK_TELEMETRY_OTLP_LOGS_ENDPOINT:?Operations binding required}
+      PLZK_WORKER_TELEMETRY_OTLP_METRICS_ENDPOINT: ${PLZK_TELEMETRY_OTLP_METRICS_ENDPOINT:?Operations binding required}
+      PLZK_WORKER_TELEMETRY_OTLP_TRACES_ENDPOINT: ${PLZK_TELEMETRY_OTLP_TRACES_ENDPOINT:?Operations binding required}
       PLZ_PKI_CA_URL: ${PLZ_PKI_CA_URL:?CA binding required}
       PLZ_PKI_ROOT_FINGERPRINT: ${PLZ_PKI_ROOT_FINGERPRINT:?CA root fingerprint required}
       PLZK_IDENTITY_ISSUER:

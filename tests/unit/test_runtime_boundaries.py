@@ -397,3 +397,17 @@ def test_every_process_rejects_secrets_in_other_toml_sections(
     for model in (Settings, WorkerSettings, OwnerSettings, PublicSettings):
         with pytest.raises(SettingsError, match="cannot be loaded from TOML"):
             model()
+
+
+@pytest.mark.parametrize("policy", ["preview", "production"])
+def test_managed_telemetry_rejects_missing_bindings(policy: str) -> None:
+    from app.platform.settings import Settings, WorkerSettings
+    from app.platform.telemetry import build_telemetry
+
+    for settings in (Settings, WorkerSettings):
+        config = settings(environment=policy)
+        with pytest.raises(ValueError, match="OpenTelemetry"):
+            build_telemetry(config, "test")
+        config.telemetry_export_driver = "otel"
+        with pytest.raises(ValueError, match="OTLP"):
+            build_telemetry(config, "test")
