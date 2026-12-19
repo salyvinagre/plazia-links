@@ -164,7 +164,7 @@ def build_registry() -> EnvRegistry:
                 producer=EnvProducer.RELEASE_PIPELINE,
                 consumer=EnvConsumer.COMPOSE,
                 surface=EnvSurface.OPERATOR,
-                default="plazia-links:local",
+                default="localhost/plazia-links:local",
             ),
         )
     )

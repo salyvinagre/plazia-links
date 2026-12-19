@@ -13,7 +13,7 @@ delivery:
       links:
         selectors:
         - PLZK_IMAGE
-        image: plazia-links:local
+        image: localhost/plazia-links:local
         containerfile: ops/containers/Containerfile
         base_images:
           PLZ_STEP_CLI_IMAGE: ${PLZ_STEP_CLI_IMAGE:-}

@@ -7,7 +7,7 @@ USAGE
   [verify] make image-smoke help
 
 VARIABLES
-CONTAINER selects the engine (default podman); the built image is plazia-links:local.
+CONTAINER selects the engine (default podman); the built image is localhost/plazia-links:local.
 
 WHEN
 Run after make image, using the same container engine.

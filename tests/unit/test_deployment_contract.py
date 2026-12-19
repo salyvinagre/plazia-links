@@ -15,11 +15,18 @@ from plazia_tooling.release.configuration import (
     ReleaseConfigurationProjection,
 )
 from plazia_tooling.release.secrets import ReleaseSecretProjection
+from plazia_tooling.stack.build import StackImageBuildConfig
 
 from app.platform.settings import IdentitySettings, PublicSettings, Settings, WorkerSettings
 from tools.environment import LinksEnvironment
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_local_build_and_runtime_use_the_podman_repository():
+    build = StackImageBuildConfig.from_repo(ROOT, "links")
+    assert build.image == LinksEnvironment.registry.variable("PLZK_IMAGE").default
+    assert build.scoped("blue").image.startswith("localhost/plazia-links:")
 
 
 @pytest.mark.parametrize("job", ["quality", "acceptance"])

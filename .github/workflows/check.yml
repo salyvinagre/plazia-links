@@ -42,7 +42,7 @@ jobs:
         token: ${{ secrets.PLAZIA_GIT_TOKEN }}
         github-server-url: https://git.home.arpa
         persist-credentials: false
-        ref: 7e745dfbe556e08f811f5f735e81c47071ed293d
+        ref: 56d62febe95ecda9e32dd33720c2ebdc56f3a867
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: salyvinagre/plazia-identity
@@ -50,7 +50,7 @@ jobs:
         token: ${{ secrets.PLAZIA_GIT_TOKEN }}
         github-server-url: https://git.home.arpa
         persist-credentials: false
-        ref: 6b31bf566ffe2ad9cc2e770663407003aeb674d1
+        ref: bdd9aab1e6062f9f39dad462de50e250d53d597c
     - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9
       with:
         version: 0.12.21
@@ -95,7 +95,7 @@ jobs:
         token: ${{ secrets.PLAZIA_GIT_TOKEN }}
         github-server-url: https://git.home.arpa
         persist-credentials: false
-        ref: 7e745dfbe556e08f811f5f735e81c47071ed293d
+        ref: 56d62febe95ecda9e32dd33720c2ebdc56f3a867
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: salyvinagre/plazia-identity
@@ -103,7 +103,7 @@ jobs:
         token: ${{ secrets.PLAZIA_GIT_TOKEN }}
         github-server-url: https://git.home.arpa
         persist-credentials: false
-        ref: 6b31bf566ffe2ad9cc2e770663407003aeb674d1
+        ref: bdd9aab1e6062f9f39dad462de50e250d53d597c
     - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9
       with:
         version: 0.12.21
