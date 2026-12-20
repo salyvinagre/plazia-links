@@ -13,8 +13,8 @@ quality:
             env_file: /dev/null
             secret_file: /dev/null
             flags: ["--secret=GITHUB_TOKEN=", "--rm", "--pull=false", "--concurrent-jobs=1", "-P", "ubuntu-24.04=localhost/plazia-ci:24.04"]
-            required_paths: [../plazia, ../plazia-identity]
-            mount_paths: [../plazia, ../plazia-identity]
+            required_paths: [../plazia, ../plazia-identity, ../plazia-operations]
+            mount_paths: [../plazia, ../plazia-identity, ../plazia-operations]
     domain_normalizers:
       targets: [app/contexts, app/kernel]
       fail_on_findings: true

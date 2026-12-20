@@ -52,6 +52,7 @@ def test_ci_private_checkouts_require_an_explicit_credential(job, credential):
         "salyvinagre/plazia-links",
         "salyvinagre/plazia",
         "salyvinagre/plazia-identity",
+        "salyvinagre/plazia-operations",
     }
     for checkout in private:
         assert steps.index(guard) < steps.index(checkout)
