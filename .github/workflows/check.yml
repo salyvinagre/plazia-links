@@ -42,7 +42,7 @@ jobs:
         token: ${{ secrets.PLAZIA_GIT_TOKEN }}
         github-server-url: https://git.home.arpa
         persist-credentials: false
-        ref: af612bd7279e7ed55cf583d439e666eaffc8518d
+        ref: e697952297062ca5c43724d998e68d01e50cb0ce
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: salyvinagre/plazia-identity
@@ -50,7 +50,15 @@ jobs:
         token: ${{ secrets.PLAZIA_GIT_TOKEN }}
         github-server-url: https://git.home.arpa
         persist-credentials: false
-        ref: bdd9aab1e6062f9f39dad462de50e250d53d597c
+        ref: 2018e7febb26953ae60665cb6c88fee7fd205451
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        repository: salyvinagre/plazia-operations
+        path: plazia-operations
+        token: ${{ secrets.PLAZIA_GIT_TOKEN }}
+        github-server-url: https://git.home.arpa
+        persist-credentials: false
+        ref: 8505d80f6b8ce26703f4262e8443cecda71233d5
     - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9
       with:
         version: 0.12.21
@@ -95,7 +103,7 @@ jobs:
         token: ${{ secrets.PLAZIA_GIT_TOKEN }}
         github-server-url: https://git.home.arpa
         persist-credentials: false
-        ref: af612bd7279e7ed55cf583d439e666eaffc8518d
+        ref: e697952297062ca5c43724d998e68d01e50cb0ce
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: salyvinagre/plazia-identity
@@ -103,7 +111,15 @@ jobs:
         token: ${{ secrets.PLAZIA_GIT_TOKEN }}
         github-server-url: https://git.home.arpa
         persist-credentials: false
-        ref: bdd9aab1e6062f9f39dad462de50e250d53d597c
+        ref: 2018e7febb26953ae60665cb6c88fee7fd205451
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        repository: salyvinagre/plazia-operations
+        path: plazia-operations
+        token: ${{ secrets.PLAZIA_GIT_TOKEN }}
+        github-server-url: https://git.home.arpa
+        persist-credentials: false
+        ref: 8505d80f6b8ce26703f4262e8443cecda71233d5
     - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9
       with:
         version: 0.12.21
