@@ -4,14 +4,15 @@ PURPOSE
 Verify the selected deployed Links owner release.
 
 USAGE
-  [verify] make smoke help RELEASE_ENV=dev
+  [verify] make smoke help RELEASE_ENV=blue
 
 VARIABLES
 RELEASE_ENV selects the owner environment. RELEASE_ID selects a retained deployment.
 Select the retained release to verify its /health readiness probe.
 
 VALUES
-RELEASE_ENV is a retained name: production uses production policy; all others use preview.
+preview, mvp, blue and green use preview policy. Only production uses
+production policy.
 
 ENVIRONMENTS
 The preview policy enables remote Compose. Production operations enter from the
@@ -27,5 +28,5 @@ EVIDENCE
 Shared tooling reports the selected operation and its result.
 
 EXAMPLES
-  [verify] make smoke help RELEASE_ENV=dev
-  [static] make smoke RELEASE_ENV=dev
+  [verify] make smoke help RELEASE_ENV=blue
+  [static] make smoke RELEASE_ENV=blue

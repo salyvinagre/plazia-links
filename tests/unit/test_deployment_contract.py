@@ -90,12 +90,12 @@ def test_public_origins_reject_invalid_ports(port):
         )
 
 
-@pytest.mark.parametrize("environment", ["preview", "isolated", "production"])
+@pytest.mark.parametrize("environment", ["preview", "green", "production"])
 def test_ordered_deployment_projection_is_consumed_by_each_runtime(
     monkeypatch, tmp_path, environment
 ):
     config = ReleaseConfig.from_repo(ROOT)
-    env = {"RELEASE_ISOLATED": "1"} if environment == "isolated" else {}
+    env = {"RELEASE_ISOLATED": "1"} if environment == "green" else {}
     selected = config.resolve(environment=environment, env=env)
     stack = ComposeStackConfig.from_mapping(selected.release.values["stack"], env=env)
     if environment != "production":
@@ -190,7 +190,7 @@ def test_provider_claim_keeps_owner_api_worker_credentials_distinct():
     assert provision.claims[0].owner == "salyvinagre/plazia-links"
 
 
-@pytest.mark.parametrize("environment", ["dev", "preview", "mvp", "production"])
+@pytest.mark.parametrize("environment", ["blue", "preview", "mvp", "production"])
 def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
     from urllib.parse import urlsplit
 
@@ -286,11 +286,11 @@ def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
 
 
 def test_shared_secret_projection_mounts_credentials_only_into_their_consumers(tmp_path):
-    selected = ReleaseConfig.from_repo(ROOT).resolve(environment="dev", env={})
+    selected = ReleaseConfig.from_repo(ROOT).resolve(environment="blue", env={})
     values = selected.release.values
     projection = ReleaseSecretProjection.materialize(
         repo_root=tmp_path,
-        plan="dev",
+        plan="blue",
         selectors=(*selected.required_secrets, *selected.optional_secrets),
         environment={
             name: "fixture-value"
@@ -415,7 +415,7 @@ def test_release_runtime_toml_loads_for_the_worker(monkeypatch, tmp_path):
     assert PublicSettings().machine_issuers == ()
 
 
-@pytest.mark.parametrize("environment", ("new-store", "preview", "mvp", "mvp-clean-check"))
+@pytest.mark.parametrize("environment", ("blue", "preview", "mvp", "green"))
 def test_preview_enables_local_and_remote_links(environment):
     config = ReleaseConfig.from_repo(ROOT)
     remote = config.resolve(environment=environment, destination="remote")
