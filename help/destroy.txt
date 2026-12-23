@@ -30,4 +30,4 @@ Shared tooling reports the selected operation and its result.
 
 EXAMPLES
   [verify] make destroy help RELEASE_ENV=blue
-  [static] make destroy RELEASE_ENV="${preview:?}"
+  [static] make destroy RELEASE_ENV=blue
