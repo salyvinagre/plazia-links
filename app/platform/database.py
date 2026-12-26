@@ -75,9 +75,11 @@ class PostgresDatabase:
         source = (
             cast(PostgresRuntimeHandle, self._runtime) if self._runtime is not None else self._url
         )
+        # The installed V1 row policy consumes its private organization key.
+        tenant = organization_id.v1_key if organization_id is not None else None
         async with PostgresConnectionContext.open(
             source,
-            organization_id=str(organization_id) if organization_id is not None else None,
+            organization_id=tenant,
             configuration=_POSTGRES_CONFIGURATION,
         ) as connection:
             async with connection.transaction():
@@ -86,7 +88,7 @@ class PostgresDatabase:
                 )
                 await configure_postgres_transaction(
                     connection,
-                    organization_id=str(organization_id) if organization_id is not None else None,
+                    organization_id=tenant,
                     configuration=_POSTGRES_CONFIGURATION,
                 )
                 await connection.execute(

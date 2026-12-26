@@ -22,7 +22,8 @@ reject reused proof IDs for the signing key.
 The audience identifies the API resource. The browser client ID identifies
 the application registered to perform the OAuth exchange.
 
-OAuth workloads need a canonical `app_` subject, the resource scopes, a
+OAuth workloads need a signed application credential whose actor and subject
+are the same UUIDv7, the resource scopes, a
 verified organization and the `links_operator` relation from
 `application:<app-id>` to `organization:<org-id>` in the admitted model.
 The OpenFGA owner writes that tuple. Printer uses `pools:create`, `links:read`,

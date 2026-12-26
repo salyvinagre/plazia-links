@@ -1,9 +1,10 @@
 """Concurrent durable replay through the real shared command bus and PostgreSQL UoW."""
 
 import asyncio
+from dataclasses import replace
 
 import pytest
-from shared_identity import OrganizationId
+from shared_identity import ApplicationId, OrganizationId, UserId
 from shared_kernel import ActorContext, OperationContext, RequestContext
 from shared_kernel.contacts import NormalizedEmail
 
@@ -28,11 +29,10 @@ async def test_same_key_concurrency_produces_one_pool_and_original_result(postgr
     org = OrganizationId.new()
     issuer = "https://identity.example.test"
     database = PostgresDatabase(postgres_urls.app)
-    actor = Principal(
-        issuer, "subject", "client", org, frozenset({"pools:create"}), 9999999999, "jwt-id"
-    )
+    actor = Principal(issuer, UserId.new(), "client", org, frozenset({"pools:create"}), 9999999999)
     context = RequestContext(
-        ActorContext("subject", "user"), OperationContext("req-1", idempotency_key="reserve-1")
+        ActorContext(str(actor.subject), "user"),
+        OperationContext("req-1", idempotency_key="reserve-1"),
     )
     try:
         await _bind_organization(postgres_urls.owner, issuer, org)
@@ -52,6 +52,13 @@ async def test_same_key_concurrency_produces_one_pool_and_original_result(postgr
             await bus.dispatch(ReservePoolCommand(actor, 4, "Launch"), context=context)
         later = await bus.dispatch(command, context=context)
         assert later.value == first.value and later.replayed
+        application = replace(actor, subject=ApplicationId(uuid=actor.subject.uuid))
+        app_context = RequestContext(
+            ActorContext(str(application.subject), "application"), context.operation_context
+        )
+        other = await bus.dispatch(replace(command, actor=application), context=app_context)
+        assert not other.replayed and other.value.id != first.value.id
+        assert (await bus.dispatch(command, context=context)).value == first.value
     finally:
         await database.close()
         await _cleanup(postgres_urls.owner, (org,))
@@ -64,20 +71,18 @@ async def test_pool_management_and_bulk_delete_are_tenant_scoped_and_durable(pos
     database = PostgresDatabase(postgres_urls.app)
     actor = Principal(
         issuer,
-        "subject",
+        UserId.new(),
         "client",
         org,
         frozenset({"pools:create", "pools:update", "pools:delete", "links:update", "links:delete"}),
         9999999999,
-        "jwt-id",
     )
-    other_actor = Principal(
-        issuer, "subject", "client", foreign, actor.scopes, 9999999999, "jwt-id"
-    )
+    other_actor = Principal(issuer, actor.subject, "client", foreign, actor.scopes, 9999999999)
 
     def context(key):
         return RequestContext(
-            ActorContext("subject", "user"), OperationContext("request", idempotency_key=key)
+            ActorContext(str(actor.subject), "user"),
+            OperationContext("request", idempotency_key=key),
         )
 
     try:
@@ -204,17 +209,17 @@ async def test_pixel_replay_survives_capture_and_deletion(postgres_urls):
     database = PostgresDatabase(postgres_urls.app)
     actor = Principal(
         issuer,
-        "subject",
+        UserId.new(),
         "client",
         org,
         frozenset({"pixels:create", "pixels:delete"}),
         9999999999,
-        "jwt-id",
     )
 
     def context(key):
         return RequestContext(
-            ActorContext("subject", "user"), OperationContext("pixel-request", idempotency_key=key)
+            ActorContext(str(actor.subject), "user"),
+            OperationContext("pixel-request", idempotency_key=key),
         )
 
     try:

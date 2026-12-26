@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from redis.exceptions import RedisError
-from shared_identity import OrganizationId
+from shared_identity import ApplicationId, OrganizationId, UserId
 from shared_kernel import RequestContext
 
 from app.contexts.access.adapters.authorization import OpenFgaOrganizationAuthority
@@ -24,19 +24,18 @@ from tests.identity_support import ORG_A, bearer
 def principal():
     return Principal(
         "https://identity.example",
-        "usr_0199a112345670008000000000000003",
+        UserId("0199a112-3456-7000-8000-000000000003"),
         "client",
         OrganizationId(ORG_A),
         frozenset({"links:read", "links:create"}),
         int(time.time()) + 300,
-        "token",
     )
 
 
 async def test_openfga_reader_manager_application_and_denial(principal):
     authority = OpenFgaOrganizationAuthority("http://localhost:8080", "store", "model")
     context = RequestContext.for_actor(
-        actor_id=principal.subject,
+        actor_id=str(principal.subject),
         actor_type="user",
         request_id="request",
         source_channel="http",
@@ -46,6 +45,10 @@ async def test_openfga_reader_manager_application_and_denial(principal):
     authority._authorization._client.check.return_value.allowed = True
     await authority.require(AuthorizationAttempt(principal, "links:read", context))
     assert authority._authorization._client.check.await_args.args[0].relation == "can_read_links"
+    assert (
+        authority._authorization._client.check.await_args.args[0].user
+        == f"user:{principal.subject}"
+    )
     for permission in (
         "pools:read",
         "pixels:read",
@@ -64,14 +67,14 @@ async def test_openfga_reader_manager_application_and_denial(principal):
         )
     await authority.require(
         AuthorizationAttempt(
-            replace(principal, subject="app_0199a112345670008000000000000004"),
+            replace(principal, subject=ApplicationId(uuid=principal.subject.uuid)),
             "links:create",
             context,
         )
     )
     request = authority._authorization._client.check.await_args.args[0]
     assert request.relation == "can_manage_links"
-    assert request.user == "application:app_0199a112345670008000000000000004"
+    assert request.user == f"application:{principal.subject}"
     assert request.object == "organization:" + ORG_A
     authority._authorization._client.check.return_value.allowed = False
     with pytest.raises(AccessDeniedError):
@@ -303,8 +306,10 @@ async def test_startup_composes_readonly_schema_and_closes_runtime(monkeypatch, 
 
 def test_domain_validation_rejects_private_ambiguous_and_reserved_inputs():
 
+    from shared_links import LinkId
+
     from app.contexts.links.domain.link import Destination, LinkDraft, LinkPatch, PublicCode
-    from app.kernel.ids import LinkId, PoolId
+    from app.kernel.ids import PoolId
 
     for url in (
         "https://localhost",

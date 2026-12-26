@@ -5,20 +5,20 @@ authentication_method = "basic"
 redirect_uris = ["http://127.0.0.1:8000/auth/callback"]
 
 [user]
-id = "usr_0199a112345670008000000000000003"
-session_id = "ses_0199a112345670008000000000000006"
+id = "0199a112-3456-7000-8000-000000000003"
+session_id = "0199a112-3456-7000-8000-000000000006"
 provider = "local_fixture"
-environment_id = "env_0199a112345670008000000000000007"
-business_id = "biz_0199a112345670008000000000000008"
-organization_id = "org_0199a112345670008000000000000001"
+environment_id = "0199a112-3456-7000-8000-000000000007"
+business_id = "0199a112-3456-7000-8000-000000000008"
+organization_id = "0199a112-3456-7000-8000-000000000001"
 scopes = ["openid", "links:read", "links:create", "links:update", "links:delete", "pools:read", "pools:create", "pools:update", "pools:delete", "pixels:read", "pixels:create", "pixels:delete", "statistics:read"]
 
 [machine]
-id = "mch_0199a112345670008000000000000004"
-actor_id = "app_0199a112345670008000000000000005"
+id = "0199a112-3456-7000-8000-000000000004"
+actor_id = "0199a112-3456-7000-8000-000000000004"
 actor_type = "application"
 provider = "machine_token"
-environment_id = "env_0199a112345670008000000000000007"
-business_id = "biz_0199a112345670008000000000000008"
-organization_id = "org_0199a112345670008000000000000001"
+environment_id = "0199a112-3456-7000-8000-000000000007"
+business_id = "0199a112-3456-7000-8000-000000000008"
+organization_id = "0199a112-3456-7000-8000-000000000001"
 scopes = ["links:read", "links:create", "links:update", "links:delete", "pools:read", "pools:create", "pools:update", "pools:delete", "pixels:read", "pixels:create", "pixels:delete", "statistics:read"]

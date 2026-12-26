@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 from psycopg import AsyncConnection
-from shared_identity import OrganizationId
+from shared_identity import ApplicationId, OrganizationId, UserId
 from shared_kernel import ActorContext, OperationContext, RequestContext
 
 from app.contexts.access.domain.principal import Principal
@@ -32,16 +32,16 @@ async def test_client_private_scope_activation_replay_and_expiry(postgres_urls):
     issuer = "https://identity.example.test"
     actor = Principal(
         issuer,
-        "printer",
+        ApplicationId.new(),
         "printer-client",
         org,
         frozenset({"pools:create", "links:read", "links:update", "links:delete"}),
         9999999999,
-        "jwt",
     )
     database = PostgresDatabase(postgres_urls.app)
     context = RequestContext(
-        ActorContext("printer", "machine"), OperationContext("request", idempotency_key="reserve")
+        ActorContext(str(actor.subject), "application"),
+        OperationContext("request", idempotency_key="reserve"),
     )
     try:
         await _bind_organization(postgres_urls.owner, issuer, org)
@@ -53,7 +53,7 @@ async def test_client_private_scope_activation_replay_and_expiry(postgres_urls):
             )
         bus, _ = Container.buses(database, PostgresUowFactory(database), FixtureAuthority())
         human_context = RequestContext(
-            ActorContext("printer", "machine"),
+            ActorContext(str(actor.subject), "application"),
             OperationContext("request", idempotency_key="human"),
         )
         reserve = ReservePoolCommand(actor, 64, entropy=Entropy.human)
@@ -78,7 +78,7 @@ async def test_client_private_scope_activation_replay_and_expiry(postgres_urls):
                     actor, selector.id, LinkPatch(frozenset({"destination_url"}), target + "2")
                 ),
                 context=RequestContext(
-                    ActorContext("printer", "machine"),
+                    ActorContext(str(actor.subject), "application"),
                     OperationContext("request", idempotency_key="reassign"),
                 ),
             )
@@ -120,7 +120,7 @@ async def test_client_private_scope_activation_replay_and_expiry(postgres_urls):
                 assert stats.redirects == stats.waiting_views == 0
         # Private ownership follows the verified issuer/client in its organization,
         # not the particular machine subject used to authenticate this request.
-        async with database.scope(org, actor=replace(actor, subject="another-machine")) as scope:
+        async with database.scope(org, actor=replace(actor, subject=ApplicationId.new())) as scope:
             assert (await scope.links.get(org, links[0].id)).id == links[0].id
         for entropy, visibility in (
             (Entropy.low, None),
@@ -131,12 +131,12 @@ async def test_client_private_scope_activation_replay_and_expiry(postgres_urls):
                 await bus.dispatch(
                     ReservePoolCommand(actor, 1, entropy=entropy, visibility=visibility),
                     context=RequestContext(
-                        ActorContext("printer", "machine"),
+                        ActorContext(str(actor.subject), "application"),
                         OperationContext("request", idempotency_key=f"{entropy}-{visibility}"),
                     ),
                 )
         activation = RequestContext(
-            ActorContext("printer", "machine"),
+            ActorContext(str(actor.subject), "application"),
             OperationContext("request", idempotency_key="activate"),
         )
         result = await bus.dispatch(
@@ -173,16 +173,16 @@ async def test_organization_pool_is_shared_across_registered_clients(postgres_ur
     issuer = "https://identity.example.test"
     actor = Principal(
         issuer,
-        "manager",
+        UserId.new(),
         "first-client",
         org,
         frozenset({"pools:create", "links:create", "links:read"}),
         9999999999,
-        "jwt",
     )
     database = PostgresDatabase(postgres_urls.app)
     context = RequestContext(
-        ActorContext("manager", "human"), OperationContext("request", idempotency_key="shared")
+        ActorContext(str(actor.subject), "user"),
+        OperationContext("request", idempotency_key="shared"),
     )
     try:
         await _bind_organization(postgres_urls.owner, issuer, org)

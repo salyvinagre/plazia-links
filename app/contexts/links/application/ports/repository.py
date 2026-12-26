@@ -2,6 +2,7 @@ from typing import Protocol
 
 from shared_identity.canonical_ids import OrganizationId
 from shared_kernel.contacts import NormalizedEmail
+from shared_links import LinkId
 from shared_messaging.invocation import Invocation
 
 from app.contexts.access.contracts import Principal
@@ -15,7 +16,7 @@ from app.contexts.links.application.dto.links import (
 from app.contexts.links.application.dto.pixels import PixelDto
 from app.contexts.links.application.dto.statistics import StatisticsDto, VisitOutcome
 from app.contexts.links.domain.link import LinkDraft, LinkPatch, LinkPolicy
-from app.kernel.ids import LinkId, PixelId, PoolId
+from app.kernel.ids import PixelId, PoolId
 
 
 class LinkRepository(Protocol):

@@ -5,8 +5,9 @@ import json
 from uuid import UUID
 
 import pytest
+from shared_identity import UserId
+from shared_links import LinkId
 
-from app.kernel.ids import LinkId
 from tests.acceptance.test_identity_links import bearer
 from tests.identity_support import ORG_B
 
@@ -41,7 +42,7 @@ def test_link_selection_command_requires_one_explicit_mode(issuer):
     from app.kernel.ids import PoolId
     from tests.identity_support import ORG_A
 
-    actor = Principal(issuer.url, "user", "client", ORG_A, frozenset(), 1, "token")
+    actor = Principal(issuer.url, UserId.new(), "client", ORG_A, frozenset(), 1)
     for ids, all in (((PoolId.new(),), False), ((), False), ((LinkId.new(),), True), ((), "true")):
         with pytest.raises(ValueError):
             DeleteLinksCommand(actor, ids, all=all)

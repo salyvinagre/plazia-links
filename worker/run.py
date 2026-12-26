@@ -8,7 +8,7 @@ from time import monotonic
 
 from plazia_authlib.authn.transport import IdentityHttpTransport
 from shared_delivery.channels import BeneficiaryRequest, EmailSenderOptionsDto
-from shared_delivery.events import event_partition_key
+from shared_delivery.events import event_partition_key, restore_payload, retain_payload
 from shared_delivery.installations import ProvisionInstallationRequest
 from shared_delivery.messages import MessageChannelRequest
 from shared_http.httpx import HttpxClient, HttpxTextClient
@@ -107,6 +107,8 @@ class WorkerRuntime:
             raise ValueError("Delivery returned a different activation route")
         inbox = PostgresEventInbox(
             settings.database_url.get_secret_value(),
+            retain=retain_payload,
+            restore=restore_payload,
             scope=event_partition_key(
                 installation.consumer_id, beneficiary.business_id, beneficiary.organization_id
             ),

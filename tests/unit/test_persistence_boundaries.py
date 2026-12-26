@@ -14,12 +14,13 @@ from uuid import UUID, uuid7
 import pytest
 from psycopg.errors import UniqueViolation
 from shared_identity.canonical_ids import OrganizationId
+from shared_links import LinkId
 
 from app.contexts.access.adapters.repositories.sql.postgres import PostgresOrganizationRepository
 from app.contexts.links.adapters.repositories.sql.postgres import PostgresLinkRepository
 from app.contexts.links.application.dto.links import PublicLinkDto
 from app.contexts.links.domain.link import LinkConflictError, LinkDraft
-from app.kernel.ids import LinkId, PoolId
+from app.kernel.ids import PoolId
 from app.platform import database as database_module
 from app.platform.database import PostgresDatabase, PostgresUowFactory
 from app.platform.persistence import schema as schema_module
@@ -129,7 +130,7 @@ async def test_access_repository_maps_shared_canonical_organization_id():
 
     assert organization is not None
     assert organization.id == organization_id
-    assert str(organization.id).startswith("org_")
+    assert str(organization.id) == str(organization_id.uuid)
     assert connection.calls[0][1] == ("https://identity.example", organization_id.uuid)
 
 
@@ -517,11 +518,11 @@ async def test_database_scope_sets_transaction_mode_and_shared_tenant_context(mo
     async with database.scope(organization, readonly=False):
         pass
 
-    assert opened["organization_id"] == str(organization)
+    assert opened["organization_id"] == organization.v1_key
     assert opened["configuration"].organization_id_setting == "plazia.organization_id"
     assert any(query == "SET TRANSACTION READ WRITE" for query, _ in connection.calls)
     assert any(
-        params == (str(organization), True, "links, access, platform, public", True)
+        params == (organization.v1_key, True, "links, access, platform, public", True)
         for _, params in connection.calls
     )
 

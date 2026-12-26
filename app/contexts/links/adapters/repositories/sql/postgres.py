@@ -12,6 +12,7 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from shared_identity.canonical_ids import OrganizationId
 from shared_kernel.contacts import NormalizedEmail
+from shared_links import LinkId
 from shared_messaging.invocation import Invocation
 from shared_persistence import AsyncPostgresRuntimeConnection
 
@@ -38,7 +39,7 @@ from app.contexts.links.domain.link import (
     PublicCode,
     Visibility,
 )
-from app.kernel.ids import LinkId, PixelId, PoolId, receipt_text
+from app.kernel.ids import PixelId, PoolId, receipt_text
 
 _CODE_CONSTRAINT = "uq_links_short_code"
 _LINK_ID_CONSTRAINT = "links_pkey"
@@ -105,7 +106,7 @@ class PostgresLinkRepository:
     async def replay(
         self, actor: Principal, action: str, key: str, fingerprint: str
     ) -> CommandResultDto | None:
-        identity = (actor.organization_id.uuid, actor.issuer, actor.subject, action, key)
+        identity = (actor.organization_id.uuid, actor.issuer, actor.subject.v1_key, action, key)
         await self._connection.execute(
             """INSERT INTO platform.command_receipts
             (organization_id,issuer,subject,action,key,fingerprint,client_id)
@@ -155,7 +156,7 @@ class PostgresLinkRepository:
                 Jsonb(snapshot),
                 actor.organization_id.uuid,
                 actor.issuer,
-                actor.subject,
+                actor.subject.v1_key,
                 action,
                 key,
                 actor.client_id,

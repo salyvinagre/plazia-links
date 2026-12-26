@@ -8,6 +8,8 @@ from shared_delivery.events import (
     MessageProjectionDto,
     MessageStatusChangedPayloadDto,
     event_partition_key,
+    restore_payload,
+    retain_payload,
 )
 from shared_delivery.ids import DeliveryConsumerId
 from shared_delivery.messages import MessageChannelRequest
@@ -54,7 +56,9 @@ async def test_claims_recovery_bounded_retries_and_runtime_roles(postgres_urls):
         business = first.intent.beneficiary.business_id
         consumer = DeliveryConsumerId.new()
         feed_scope = event_partition_key(str(consumer), business, None)
-        inbox = PostgresEventInbox(urls.worker, scope=feed_scope)
+        inbox = PostgresEventInbox(
+            urls.worker, retain=retain_payload, restore=restore_payload, scope=feed_scope
+        )
         now = datetime.now(UTC)
         fact = MessageStatusChangedPayloadDto(
             consumer_id=str(consumer.uuid),

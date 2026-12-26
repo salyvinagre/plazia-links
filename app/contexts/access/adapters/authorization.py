@@ -14,6 +14,7 @@ from plazia_authlib.authz.vocabulary import (
     AuthzDecisionValue,
     AuthzRepo,
 )
+from shared_identity import ApplicationId
 
 from app.contexts.access.application.authorization import AuthorizationAttempt
 from app.contexts.access.domain.principal import AccessDeniedError, AccessUnavailableError
@@ -42,9 +43,9 @@ class OpenFgaOrganizationAuthority:
             raise AccessUnavailableError
         identity = attempt.context.actor_context
         subject = (
-            AuthzSubjectRef.application(actor.subject)
-            if actor.subject.startswith("app_")
-            else AuthzSubjectRef.user(actor.subject)
+            AuthzSubjectRef.application(str(actor.subject))
+            if isinstance(actor.subject, ApplicationId)
+            else AuthzSubjectRef.user(str(actor.subject))
         )
         request = AuthzCheckRequest(
             subject=subject,

@@ -13,14 +13,15 @@ import pytest
 from psycopg import Connection, errors, sql
 from psycopg.conninfo import make_conninfo
 from psycopg.types.json import Jsonb
-from shared_identity import OrganizationId
+from shared_identity import ApplicationId, OrganizationId
 from shared_kernel import ActorContext, OperationContext, RequestContext
+from shared_links import LinkId
 
 from app.contexts.access.domain.principal import Principal
 from app.contexts.links.application.dto.links import LinkDto, PoolDto
 from app.contexts.links.contracts import CreateLinkCommand, ReservePoolCommand
 from app.contexts.links.domain.link import Entropy, IdempotencyConflictError, LinkDraft, Visibility
-from app.kernel.ids import LinkId, PoolId, receipt_text
+from app.kernel.ids import PoolId, receipt_text
 from app.platform.composition import Container
 from app.platform.database import PostgresDatabase, PostgresUowFactory
 from tests.support import FixtureAuthority
@@ -75,12 +76,11 @@ async def test_upgrade_preserves_private_receipts_and_exact_input(upgrade_databa
     issuer = "https://identity.example.test"
     actor = Principal(
         issuer,
-        "machine",
+        ApplicationId.new(),
         "printer",
         org,
         frozenset({"pools:create", "links:create"}),
         9999999999,
-        "jwt",
     )
     now = datetime.now(UTC)
     expires = now + timedelta(days=3)
@@ -167,7 +167,7 @@ async def test_upgrade_preserves_private_receipts_and_exact_input(upgrade_databa
                             (
                                 org.uuid,
                                 issuer,
-                                actor.subject,
+                                actor.subject.v1_key,
                                 actor.client_id,
                                 type(command).__name__,
                                 key,
@@ -214,7 +214,8 @@ async def test_upgrade_preserves_private_receipts_and_exact_input(upgrade_databa
         bus, _ = Container.buses(database, PostgresUowFactory(database), FixtureAuthority())
         for key, command, result in cases:
             context = RequestContext(
-                ActorContext("machine", "machine"), OperationContext("upgrade", idempotency_key=key)
+                ActorContext(str(actor.subject), "application"),
+                OperationContext("upgrade", idempotency_key=key),
             )
             replay = await bus.dispatch(command, context=context)
             assert replay.replayed and replay.value == result

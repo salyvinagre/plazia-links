@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Request, Response
 from shared_http.fastapi import ApiErrorResponse, LinkedResponse, NavigationFacts, linked
+from shared_links import LinkId
 
 from app.contexts.links import contracts as cqrs
 from app.interfaces import authentication as auth
@@ -26,7 +27,7 @@ from app.interfaces.api.schemas.links import (
 )
 from app.interfaces.dispatch import mutate, queries, request_context
 from app.kernel.api import ApiContract
-from app.kernel.ids import LinkId, PoolId
+from app.kernel.ids import PoolId
 
 router = APIRouter(
     prefix=ApiContract.path,

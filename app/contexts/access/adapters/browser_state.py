@@ -1,7 +1,7 @@
 """Strict primitive session records; canonical IDs are parsed at this boundary."""
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
-from shared_identity.canonical_ids import OrganizationId
+from shared_identity import OrganizationId, UserId
 
 from app.contexts.access.application.dto.session import LoginAttemptDto
 from app.contexts.access.application.ports.session import EphemeralStore
@@ -16,7 +16,7 @@ class SessionRecord(BaseModel):
     organization_id: str
     scopes: frozenset[str]
     token_expires_at: int
-    token_id: str
+    token_id: str | None = None  # Existing Redis sessions may contain a verified JWT ID.
     confirmation_jkt: str | None
     csrf_token: str
     expires_at: int
@@ -41,19 +41,20 @@ class StoredBrowserState:
 
     async def put_session(self, handle: str, session: BrowserSession, ttl: int) -> None:
         actor = session.principal
+        if not isinstance(actor.subject, UserId):
+            raise InvalidCredentialsError
         record = SessionRecord(
             issuer=actor.issuer,
-            subject=actor.subject,
+            subject=actor.subject.v1_key,
             client_id=actor.client_id,
-            organization_id=str(actor.organization_id),
+            organization_id=actor.organization_id.v1_key,
             scopes=actor.scopes,
             token_expires_at=actor.expires_at,
-            token_id=actor.token_id,
             confirmation_jkt=actor.confirmation_jkt,
             csrf_token=session.csrf_token,
             expires_at=session.expires_at,
         )
-        await self._store.put("session", handle, record.model_dump_json(), ttl)
+        await self._store.put("session", handle, record.model_dump_json(exclude_unset=True), ttl)
 
     async def get_session(self, handle: str) -> BrowserSession | None:
         raw = await self._store.get("session", handle)
@@ -63,12 +64,11 @@ class StoredBrowserState:
             record = SessionRecord.model_validate_json(raw)
             actor = Principal(
                 record.issuer,
-                record.subject,
+                UserId.from_v1_key(record.subject),
                 record.client_id,
-                OrganizationId(record.organization_id),
+                OrganizationId.from_v1_key(record.organization_id),
                 record.scopes,
                 record.token_expires_at,
-                record.token_id,
                 record.confirmation_jkt,
             )
             return BrowserSession(actor, record.csrf_token, record.expires_at)

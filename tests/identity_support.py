@@ -13,8 +13,8 @@ from plazia_authlib.testing import IdentityFixture, LocalIssuer
 from app.contexts.access.domain.principal import AccessUnavailableError
 from app.platform.settings import IdentitySettings
 
-ORG_A = "org_0199a112345670008000000000000001"
-ORG_B = "org_0199a112345670008000000000000002"
+ORG_A = "0199a112-3456-7000-8000-000000000001"
+ORG_B = "0199a112-3456-7000-8000-000000000002"
 RESOURCE = "https://links.example.test/api/v1"
 
 

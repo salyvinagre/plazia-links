@@ -2,10 +2,10 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from shared_kernel.fields import AnnotatedFields, CanonicalIdField, ClosedText
+from shared_links import LinkId
 
 from app.contexts.links.application.dto.statistics import VisitOutcome
 from app.contexts.links.domain.link import PublicCode
-from app.kernel.ids import LinkId
 
 
 @dataclass(frozen=True, slots=True)

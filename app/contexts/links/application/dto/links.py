@@ -2,10 +2,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Self
 
+from shared_links import LinkId
+
 from app.contexts.links.application.dto.pixels import PixelDto
 from app.contexts.links.application.dto.statistics import StatisticsDto
 from app.contexts.links.domain.link import Entropy, Visibility
-from app.kernel.ids import LinkId, PoolId
+from app.kernel.ids import PoolId
 
 
 @dataclass(frozen=True, slots=True)

@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, EmailStr, Field
 from shared_http import PageTokenBinding, PageTokenCodec, PageTokenError
 from shared_http.fastapi import ApiRequest, ApiResponse, Uuid7Text
+from shared_links import LinkId
 
 from app.contexts.access.contracts import Principal
 from app.contexts.links.contracts import (
@@ -17,7 +18,7 @@ from app.contexts.links.contracts import (
     StatisticsDto,
     Visibility,
 )
-from app.kernel.ids import LinkId, PoolId
+from app.kernel.ids import PoolId
 
 LinkIdText = Annotated[
     Uuid7Text,
@@ -129,8 +130,8 @@ class Pagination(ApiRequest):
         pool = getattr(self, "pool_id", None)
         return {
             "issuer": actor.issuer,
-            "organization": str(actor.organization_id),
-            "subject": actor.subject,
+            "organization": actor.organization_id.v1_key,
+            "subject": actor.subject.v1_key,
             "client": actor.client_id,
             "limit": self.limit,
             "pool": PoolId(pool).v1_key if pool else None,

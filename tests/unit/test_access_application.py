@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, Mock
 from uuid import uuid7
 
 import pytest
+from shared_identity import UserId
 
 from app.contexts.access.application.dto.session import (
     LoginAttemptDto,
@@ -23,12 +24,11 @@ def browser():
     verifier, store = AsyncMock(), AsyncMock()
     principal = Principal(
         "https://issuer.example",
-        "subject",
+        UserId.new(),
         "client",
-        f"org_{uuid7().hex}",
+        str(uuid7()),
         frozenset({"links:read"}),
         int(time.time()) + 600,
-        "token-id",
     )
     verifier.access_token.return_value = principal
     verifier.id_token.return_value = int(time.time()) + 500

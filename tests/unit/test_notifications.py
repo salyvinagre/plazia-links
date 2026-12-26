@@ -8,6 +8,7 @@ from uuid import uuid7
 import pytest
 from plazia_authlib.authn.auth import JoseDpopKey
 from shared_delivery.channels import BeneficiaryRequest
+from shared_delivery.events import retain_intent
 from shared_delivery.ids import DeliveryConsumerId
 from shared_delivery.messages import MessageReceiptResponse
 from shared_identity import BusinessId
@@ -115,7 +116,7 @@ async def test_queue_commits_private_intent_before_returning_claim(monkeypatch, 
         transaction_states.append("commit")
 
     conn.transaction = transaction
-    payload = original.intent.model_dump(mode="json") if prepared else None
+    payload = retain_intent(original.intent) if prepared else None
     cursor.fetchone.return_value = (
         original.id,
         "updated@example.test",

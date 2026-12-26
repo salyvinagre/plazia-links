@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from shared_identity.canonical_ids import OrganizationId
+from shared_identity import ApplicationId, OrganizationId, UserId
 from shared_kernel.fields import AnnotatedFields, CanonicalIdField, Text
 
 Permission = Literal[
@@ -28,28 +28,21 @@ class AccessDeniedError(Exception):
 @dataclass(frozen=True, slots=True)
 class Principal:
     issuer: Annotated[str, Text()]
-    subject: Annotated[str, Text()]
+    subject: ApplicationId | UserId
     client_id: Annotated[str, Text()]
     organization_id: Annotated[OrganizationId, CanonicalIdField(OrganizationId)]
     scopes: frozenset[str]
     expires_at: int
-    token_id: str
     confirmation_jkt: str | None = None
 
     def __post_init__(self) -> None:
         AnnotatedFields.normalize(self)
+        if type(self.subject) not in (UserId, ApplicationId):
+            raise InvalidCredentialsError
 
     def require(self, permission: Permission) -> None:
         if permission not in self.scopes:
             raise AccessDeniedError(permission)
-
-    def actor_details(self) -> dict[str, str]:
-        return {
-            "issuer": self.issuer,
-            "subject": self.subject,
-            "client_id": self.client_id,
-            "organization_id": str(self.organization_id),
-        }
 
 
 @dataclass(frozen=True, slots=True)

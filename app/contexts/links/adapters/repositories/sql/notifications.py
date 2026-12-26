@@ -7,7 +7,7 @@ from psycopg.types.json import Jsonb
 from shared_delivery.channels import BeneficiaryRequest, EmailSenderOptionsDto
 from shared_delivery.constants import DISCOVERY_COMPLETED_EVENT, MESSAGE_STATUS_CHANGED_EVENT
 from shared_delivery.email import EmailChannelChoiceDto, SubmitEmailMessageRequest
-from shared_delivery.events import MessageStatusChangedPayloadDto
+from shared_delivery.events import MessageStatusChangedPayloadDto, restore_intent, retain_intent
 from shared_delivery.ids import DeliveryMessageId
 from shared_messaging import IntegrationEventEnvelope
 from shared_observability.telemetry import TelemetryService
@@ -61,14 +61,14 @@ class PostgresDeliveryQueue:
                 intent = (
                     self._intent(job_id, email, code, created_at, language)
                     if payload is None
-                    else SubmitEmailMessageRequest.model_validate(payload)
+                    else SubmitEmailMessageRequest.model_validate(restore_intent(payload))
                 )
                 await connection.execute(
                     "UPDATE platform.activation_emails SET attempts=attempts+1, "
                     "delivery_intent=%s, "
                     "next_attempt_at=now()+make_interval(secs=>30*power(2,attempts)::int) "
                     "WHERE id=%s",
-                    (Jsonb(intent.model_dump(mode="json")), job_id),
+                    (Jsonb(retain_intent(intent)), job_id),
                 )
         return EmailJobDto(job_id, intent, attempts + 1, traceparent, tracestate)
 
@@ -139,7 +139,7 @@ class PostgresDeliveryQueue:
             return
         payload, bound_id, revision = row
         binding = DeliveryMessageId(message.message_id).v1_key
-        intent = SubmitEmailMessageRequest.model_validate(payload)
+        intent = SubmitEmailMessageRequest.model_validate(restore_intent(payload))
         if bound_id not in (None, binding) or not fact.matches_intent(
             intent, partition=event.partition_key
         ):

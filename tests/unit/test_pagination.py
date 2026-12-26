@@ -2,6 +2,7 @@
 
 import pytest
 from shared_http import PageTokenCodec, PageTokenError
+from shared_identity import UserId
 
 from app.interfaces.api.schemas.links import Pagination
 from tests.identity_support import ORG_B, bearer
@@ -59,7 +60,7 @@ def test_invalid_shared_token_position_cannot_select_unbounded_offset(issuer):
     from app.contexts.access.domain.principal import Principal
     from tests.identity_support import ORG_A
 
-    actor = Principal(issuer.url, "user", "client", ORG_A, frozenset(), 1, "token")
+    actor = Principal(issuer.url, UserId.new(), "client", ORG_A, frozenset(), 1)
     for position in ("0", "-1", "100001", "abc", "٣"):
         token = PageTokenCodec.encode(
             kind="pools", bindings=Pagination().bindings(actor), position=(position,)

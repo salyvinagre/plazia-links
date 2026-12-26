@@ -10,7 +10,7 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from tests.identity_support import ORG_A, LinksIssuer, bearer
+from tests.identity_support import ORG_A, LinksIssuer
 
 pytestmark = [
     pytest.mark.slow,
@@ -52,7 +52,7 @@ def live_application():
     fga = os.environ["PLZK_OPENFGA_URL"]
     store = os.environ["PLZK_OPENFGA_STORE_ID"]
     tuple_key = {
-        "user": "user:usr_0199a112345670008000000000000003",
+        "user": "user:0199a112-3456-7000-8000-000000000003",
         "relation": "owner",
         "object": f"organization:{ORG_A}",
     }
@@ -270,8 +270,11 @@ def test_reserve_subscribe_activate_and_delivery(live_application):
 
 def test_oauth_application_requires_the_links_operator_grant(live_application):
     base, issuer, _ = live_application
-    subject = "app_0199a112345670008000000000000004"
-    headers = bearer(issuer, sub=subject, scope="links:read")
+    subject = issuer.identity.machine.id
+    token = issuer.authority.issue_machine_credential(
+        issuer.identity.machine, issuer.identity.client, scopes=("links:read",)
+    )
+    headers = {"Authorization": "Bearer " + token}
     links = base + "/api/v1/links"
     assert httpx2.get(links, headers=headers).status_code == 403
 

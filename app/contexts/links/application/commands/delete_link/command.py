@@ -5,9 +5,9 @@ from shared_kernel.fields import (
     AnnotatedFields,
     CanonicalIdField,
 )
+from shared_links import LinkId
 
 from app.contexts.access.contracts import Principal
-from app.kernel.ids import LinkId
 
 
 @dataclass(frozen=True, slots=True)

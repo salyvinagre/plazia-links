@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from shared_http.fastapi import Uuid7Text
+from shared_links import LinkId
 
 from app.contexts.access.contracts import (
     AccessDeniedError,
@@ -47,7 +48,7 @@ from app.interfaces.api.schemas.links import (
 from app.interfaces.api.schemas.pixels import CreatePixelRequest
 from app.interfaces.authentication import browser_session, csrf, runtime
 from app.interfaces.dispatch import mutate, queries, request_context
-from app.kernel.ids import LinkId, PixelId, PoolId
+from app.kernel.ids import PixelId, PoolId
 
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))

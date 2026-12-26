@@ -45,7 +45,7 @@ reader inbox. Restart both owners on matching revisions after verification.
 ```sh
 make migrate
 make schema-check
-uv run --locked plazia-links bind-organization org_0199a112345670008000000000000001 --name "Example organization"
+uv run --locked plazia-links bind-organization 0199a112-3456-7000-8000-000000000001 --name "Example organization"
 ```
 
 The owner CLI also needs `PLZK_IDENTITY_ISSUER`. Its

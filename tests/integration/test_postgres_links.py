@@ -13,6 +13,7 @@ from shared_identity.canonical_ids import OrganizationId
 from shared_kernel.actor_context import ActorContext
 from shared_kernel.contacts import NormalizedEmail
 from shared_kernel.operation_context import OperationContext
+from shared_links import LinkId
 from shared_persistence import (
     PostgresConnectionContext,
     PostgresSessionConfiguration,
@@ -27,7 +28,6 @@ from app.contexts.links.domain.link import (
     LinkPatch,
     PublicCode,
 )
-from app.kernel.ids import LinkId
 from app.platform.database import PostgresDatabase
 from app.platform.persistence.schema import SchemaAuthority
 

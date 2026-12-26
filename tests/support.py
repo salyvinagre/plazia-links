@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 from shared_identity import OrganizationId
+from shared_links import LinkId
 from shared_messaging.unit_of_work import BaseCommandUnitOfWork
 
 from app.contexts.access.application.dto.organization import OrganizationDto
@@ -26,7 +27,7 @@ from app.contexts.links.domain.link import (
     Visibility,
 )
 from app.contexts.links.domain.pixel import PixelConflictError, PixelNotFoundError
-from app.kernel.ids import LinkId, PixelId, PoolId
+from app.kernel.ids import PixelId, PoolId
 from app.platform.database import Scope
 from tests.identity_support import ORG_A, ORG_B
 

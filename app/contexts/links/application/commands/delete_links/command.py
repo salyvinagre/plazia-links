@@ -2,9 +2,10 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from shared_kernel.fields import AnnotatedFields, BoolValue, CanonicalIdField, Length, TupleCoerce
+from shared_links import LinkId
 
 from app.contexts.access.contracts import Principal
-from app.kernel.ids import LinkId, PoolId
+from app.kernel.ids import PoolId
 
 
 @dataclass(frozen=True, slots=True)

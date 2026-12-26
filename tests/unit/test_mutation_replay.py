@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock
 
 import httpx2
 import pytest
+from shared_identity import UserId
 
 from tests.identity_support import ORG_B, bearer
 
@@ -111,15 +112,17 @@ async def test_sql_receipt_restores_original_typed_snapshot(action, issuer):
     from dataclasses import asdict
     from datetime import UTC, datetime
 
+    from shared_links import LinkId
+
     from app.contexts.access.domain.principal import Principal
     from app.contexts.links.adapters.repositories.sql.postgres import PostgresLinkRepository
     from app.contexts.links.application.dto.links import LinkDto, PoolDto
     from app.contexts.links.application.dto.pixels import PixelDto
-    from app.kernel.ids import LinkId, PixelId, PoolId
+    from app.kernel.ids import PixelId, PoolId
     from tests.identity_support import ORG_A
     from tests.unit.test_persistence_boundaries import _Cursor
 
-    actor = Principal(issuer.url, "subject", "client", ORG_A, frozenset(), 1, "token")
+    actor = Principal(issuer.url, UserId.new(), "client", ORG_A, frozenset(), 1)
     now = datetime.now(UTC)
     result = (
         PixelDto(PixelId.new(), "a" * 32, "delivery", now)

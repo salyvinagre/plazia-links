@@ -2,7 +2,10 @@
 
 from typing import cast
 
-from plazia_authlib.authn.contracts import SharedIdentityRejectedError
+from plazia_authlib.authn.contracts import (
+    SharedIdentityRejectedError,
+    VerifiedSharedMachineCredential,
+)
 from plazia_authlib.authn.verifier import DiscoveryBackedSharedIdentityVerifier
 from shared_http.httpx import HttpxTextClient
 from shared_identity import ApplicationId, OrganizationId, UserId
@@ -34,46 +37,55 @@ class IdentityTokenVerifier:
 
     async def access_token(self, token: str) -> Principal:
         try:
-            claims = await self._verifier.verify_oauth_access_token(
+            credential = await self._verifier.verify_resource_access_token(
                 token=token, audience=self.audience
             )
-            subject = cast(str, claims["sub"])
-            canonical = ApplicationId(subject) if subject.startswith("app_") else UserId(subject)
-            issuer = cast(str, claims["iss"])
-            if issuer not in self._issuers or (
-                issuer != self.issuer and not isinstance(canonical, ApplicationId)
+            if (
+                not credential.client_id
+                or credential.expires_at is None
+                or credential.issuer not in self._issuers
             ):
                 raise InvalidCredentialsError
-            confirmation = cast(dict[str, str], claims.get("cnf", {}))
+            subject: ApplicationId | UserId
+            if isinstance(credential, VerifiedSharedMachineCredential):
+                if (
+                    credential.actor_type != "application"
+                    or credential.actor_id != credential.principal_id
+                ):
+                    raise InvalidCredentialsError
+                subject = ApplicationId(credential.principal_id)
+            elif credential.issuer == self.issuer:
+                subject = UserId(credential.principal_id)
+            else:
+                raise InvalidCredentialsError
             return Principal(
-                issuer,
-                str(canonical),
-                cast(str, claims["client_id"]),
-                OrganizationId(claims.get("org")),
-                frozenset(cast(str, claims.get("scope", "")).split()),
-                cast(int, claims["exp"]),
-                cast(str, claims["jti"]),
-                confirmation.get("jkt"),
+                credential.issuer,
+                subject,
+                credential.client_id,
+                OrganizationId(credential.organization_id),
+                frozenset(credential.scopes),
+                int(credential.expires_at.timestamp()),
+                credential.dpop_jkt,
             )
         except SharedIdentityRejectedError as error:
             if error.code == "shared_identity_document_unavailable":
                 raise AccessUnavailableError from error
             raise InvalidCredentialsError from error
-        except (KeyError, TypeError, ValueError) as error:
+        except ValueError as error:
             raise InvalidCredentialsError from error
 
     async def id_token(
         self, token: str, client_id: str, nonce: str, access_token: str, principal: Principal
     ) -> int:
         try:
-            if principal.issuer != self.issuer:
+            if principal.issuer != self.issuer or not isinstance(principal.subject, UserId):
                 raise InvalidCredentialsError
             claims = await self._verifier.verify_id_token(
                 token=token,
                 client_id=client_id,
                 nonce=nonce,
                 access_token=access_token,
-                subject=principal.subject,
+                subject=principal.subject.v1_key,
             )
             if claims["iss"] != self.issuer:
                 raise InvalidCredentialsError

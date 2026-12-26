@@ -3,6 +3,7 @@
 from typing import Any, cast
 
 from fastapi import HTTPException, Request
+from shared_identity import ApplicationId
 from shared_kernel import RequestContext
 from shared_messaging import CommandBus, QueryBus
 from shared_observability.trace_context import TraceContext
@@ -28,8 +29,10 @@ def request_context(
         raise HTTPException(400, "invalid_idempotency_key")
     trace = getattr(request.state, "trace", None) or TraceContext.extract(dict(request.headers))
     return RequestContext.for_actor(
-        actor_id=actor.subject if actor else "visitor",
-        actor_type="principal" if actor else "anonymous",
+        actor_id=str(actor.subject) if actor else "visitor",
+        actor_type=("application" if isinstance(actor.subject, ApplicationId) else "user")
+        if actor
+        else "anonymous",
         request_id=request.state.request_id,
         correlation_id=request.headers.get("X-Correlation-ID", "")[:128] or None,
         source_channel="http",
