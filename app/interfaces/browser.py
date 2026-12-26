@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
+from shared_http.fastapi import Uuid7Text
 
 from app.contexts.access.contracts import (
     AccessDeniedError,
@@ -59,7 +60,7 @@ def _redirect(path: str) -> RedirectResponse:
     return RedirectResponse(path, status_code=303, headers={"Cache-Control": "no-store"})
 
 
-def _links_redirect(pool_id: str | None = None, pool_page: int = 1) -> RedirectResponse:
+def _links_redirect(pool_id: Uuid7Text | None = None, pool_page: int = 1) -> RedirectResponse:
     params = {"pool_id": pool_id} if pool_id else {}
     if pool_page > 1:
         params["pool_page"] = str(pool_page)
@@ -179,7 +180,7 @@ async def links(
     request: Request,
     session: Session,
     page: int = Query(1, ge=1, le=100000),
-    pool_id: str | None = None,
+    pool_id: Uuid7Text | None = None,
     pool_page: int = Query(1, ge=1, le=100000),
 ) -> Response:
     return await _links_page(request, session, page, pool_id, pool_page=pool_page)
@@ -189,7 +190,7 @@ async def _links_page(
     request: Request,
     session: BrowserSession,
     page: int,
-    pool_id: str | None,
+    pool_id: Uuid7Text | None,
     *,
     pool_page: int = 1,
     pool_error: str | None = None,
@@ -253,7 +254,7 @@ async def reserve_pool(request: Request, session: Session) -> Response:
 
 @router.post("/dashboard/pools/{pool_id}")
 async def rename_pool(
-    pool_id: str,
+    pool_id: Uuid7Text,
     request: Request,
     session: Session,
     pool_page: int = Query(1, ge=1, le=100000),
@@ -284,7 +285,7 @@ async def rename_pool(
 
 @router.post("/dashboard/pools/{pool_id}/delete")
 async def delete_pool(
-    pool_id: str,
+    pool_id: Uuid7Text,
     request: Request,
     session: Session,
     pool_page: int = Query(1, ge=1, le=100000),
@@ -304,7 +305,7 @@ async def delete_pool(
 async def delete_links(
     request: Request,
     session: Session,
-    pool_id: str | None = None,
+    pool_id: Uuid7Text | None = None,
     pool_page: int = Query(1, ge=1, le=100000),
 ) -> Response:
     form = await request.form(max_fields=103, max_files=0)
@@ -336,7 +337,7 @@ async def new_form(request: Request, session: Session) -> Response:
 
 
 @router.get("/dashboard/links/{link_id}/edit", response_class=HTMLResponse)
-async def edit_form(link_id: str, request: Request, session: Session) -> Response:
+async def edit_form(link_id: Uuid7Text, request: Request, session: Session) -> Response:
     session.principal.require("links:update")
     link = await queries(request).ask(
         GetLinkQuery(session.principal, LinkId(link_id)),
@@ -384,7 +385,7 @@ async def create_link(request: Request, session: Session) -> Response:
 
 
 @router.post("/dashboard/links/{link_id}")
-async def update_link(link_id: str, request: Request, session: Session) -> Response:
+async def update_link(link_id: Uuid7Text, request: Request, session: Session) -> Response:
     form = await request.form(max_fields=6, max_files=0)
     csrf(request, session, str(form.get("csrf_token", "")))
     values: dict[str, str | bool | None] = {
@@ -420,10 +421,10 @@ async def update_link(link_id: str, request: Request, session: Session) -> Respo
 
 @router.post("/dashboard/links/{link_id}/delete")
 async def delete_link(
-    link_id: str,
+    link_id: Uuid7Text,
     request: Request,
     session: Session,
-    pool_id: str | None = None,
+    pool_id: Uuid7Text | None = None,
     pool_page: int = Query(1, ge=1, le=100000),
 ) -> Response:
     form = await request.form(max_fields=2, max_files=0)
@@ -501,7 +502,7 @@ async def create_pixel(request: Request, session: Session) -> Response:
 
 @router.post("/dashboard/pixels/{pixel_id}/delete")
 async def delete_pixel(
-    pixel_id: str, request: Request, session: Session, page: int = Query(1, ge=1, le=100000)
+    pixel_id: Uuid7Text, request: Request, session: Session, page: int = Query(1, ge=1, le=100000)
 ) -> Response:
     form = await request.form(max_fields=2, max_files=0)
     csrf(request, session, str(form.get("csrf_token", "")))

@@ -1,5 +1,9 @@
 """Organization-scoped pool lifecycle and explicit, atomic link selections."""
 
+import hashlib
+import json
+from uuid import UUID
+
 import pytest
 
 from app.kernel.ids import LinkId
@@ -56,7 +60,12 @@ async def test_rename_preserves_links_and_replays_original_name(
     assert (
         await identity_client.patch(path, headers=headers, json={"name": "Later"})
     ).status_code == 200
-    replay = await identity_client.patch(path, headers=rename, json={"name": "Renamed"})
+    prior = {"name": "Renamed", "pool_id": f"lpl_{UUID(pool['id']).hex}"}
+    digest = hashlib.sha256(json.dumps(prior, sort_keys=True).encode()).hexdigest()
+    assert any(value[0] == digest for value in identity_db.receipts.values())
+    replay = await identity_client.patch(
+        f"/api/v1/pools/{pool['id'].upper()}", headers=rename, json={"name": "Renamed"}
+    )
     assert replay.json() == first.json() and replay.headers["Idempotency-Replayed"] == "true"
     assert (await identity_client.get(path, headers=headers)).json()["name"] == "Later"
     assert (
@@ -308,9 +317,11 @@ async def test_openapi_pool_and_selection_contract(identity_client):
     assert all_links["in"] == "query" and all_links["schema"]["default"] is False
     assert "requestBody" not in bulk
     assert items["items"]["minLength"] == items["items"]["maxLength"] == 36
+    assert items["items"]["format"] == "uuid7"
     for name in ("LinkResponse", "PoolResponse"):
         fields = schema["components"]["schemas"][name]["properties"]
         assert fields["id"]["minLength"] == fields["id"]["maxLength"] == 36
+        assert fields["id"]["format"] == "uuid7"
         assert fields["created_at"]["format"] == "date-time"
     rename = schema["components"]["schemas"]["RenamePoolRequest"]
     assert rename["additionalProperties"] is False and rename["required"] == ["name"]

@@ -85,6 +85,7 @@ from app.contexts.links.application.queries.resolve_link.query import ResolveLin
 from app.contexts.links.application.queries.resolve_pixel.handler import ResolvePixelHandler
 from app.contexts.links.application.queries.resolve_pixel.query import ResolvePixelQuery
 from app.contexts.links.domain.link import Entropy, InvalidLinkError, Visibility
+from app.kernel.ids import receipt_text
 from app.platform.database import PostgresDatabase, PostgresUowFactory, Scope
 from app.platform.settings import OwnerSettings
 
@@ -181,7 +182,7 @@ class ScopedCommandHandler:
                 payload,
                 sort_keys=True,
                 default=lambda value: (
-                    sorted(value) if isinstance(value, (set, frozenset)) else str(value)
+                    sorted(value) if isinstance(value, (set, frozenset)) else receipt_text(value)
                 ),
             ).encode()
         ).hexdigest()

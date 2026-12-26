@@ -38,7 +38,7 @@ from app.contexts.links.domain.link import (
     PublicCode,
     Visibility,
 )
-from app.kernel.ids import LinkId, PixelId, PoolId
+from app.kernel.ids import LinkId, PixelId, PoolId, receipt_text
 
 _CODE_CONSTRAINT = "uq_links_short_code"
 _LINK_ID_CONSTRAINT = "links_pkey"
@@ -129,13 +129,13 @@ class PostgresLinkRepository:
         values = dict(row[1]["value"])
         values["created_at"] = datetime.fromisoformat(values["created_at"])
         if action == "CreatePixelCommand":
-            values["id"] = PixelId(values["id"])
+            values["id"] = PixelId.from_v1_key(values["id"])
             return CommandResultDto(PixelDto(**values), True)
         if action in {"ReservePoolCommand", "RenamePoolCommand"}:
-            values["id"] = PoolId(values["id"])
+            values["id"] = PoolId.from_v1_key(values["id"])
             return CommandResultDto(PoolDto(**values), True)
-        values["id"] = LinkId(values["id"])
-        values["pool_id"] = PoolId(values["pool_id"]) if values["pool_id"] else None
+        values["id"] = LinkId.from_v1_key(values["id"])
+        values["pool_id"] = PoolId.from_v1_key(values["pool_id"]) if values["pool_id"] else None
         values["updated_at"] = datetime.fromisoformat(values["updated_at"])
         return CommandResultDto(LinkDto(**values), True)
 
@@ -143,7 +143,9 @@ class PostgresLinkRepository:
         self, actor: Principal, action: str, key: str, result: LinkDto | PoolDto | PixelDto | None
     ) -> None:
         snapshot = {
-            "value": json.loads(json.dumps(asdict(result), default=str)) if result else None
+            "value": json.loads(json.dumps(asdict(result), default=receipt_text))
+            if result
+            else None
         }
         await self._connection.execute(
             """UPDATE platform.command_receipts SET result=%s

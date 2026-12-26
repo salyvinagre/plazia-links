@@ -84,7 +84,7 @@ associated statistics and subscriptions. An unavailable statistics read returns
 ## Email pixels
 
 POST `/api/v1/pixels` with an optional `reference` of up to 200 characters.
-Use an opaque delivery reference and keep the returned `lpx_` ID with the
+Use an opaque delivery reference and keep the returned pixel UUIDv7 with the
 message. Embed the returned `image_url` in the email's HTML part.
 
 ```html

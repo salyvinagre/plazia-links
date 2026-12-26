@@ -1,14 +1,12 @@
 from typing import Annotated, Self
 
-from pydantic import AfterValidator, AwareDatetime, Field
-from shared_http.fastapi import ApiRequest, ApiResponse
+from pydantic import AwareDatetime, Field
+from shared_http.fastapi import ApiRequest, ApiResponse, Uuid7Text
 
 from app.contexts.links.contracts import PixelDraft, PixelDto, PixelReadDto, PixelStatisticsDto
-from app.kernel.ids import PixelId
 
 PixelIdText = Annotated[
-    str,
-    AfterValidator(PixelId.normalize),
+    Uuid7Text,
     Field(min_length=36, max_length=36, description="Canonical pixel identifier."),
 ]
 

@@ -99,6 +99,7 @@ async def test_missing_or_invalid_key_is_a_context_error(application, issuer):
     [
         "ReservePoolCommand",
         "RenamePoolCommand",
+        "CreatePixelCommand",
         "CreateLinkCommand",
         "DeleteLinkCommand",
         "DeletePoolCommand",
@@ -113,24 +114,44 @@ async def test_sql_receipt_restores_original_typed_snapshot(action, issuer):
     from app.contexts.access.domain.principal import Principal
     from app.contexts.links.adapters.repositories.sql.postgres import PostgresLinkRepository
     from app.contexts.links.application.dto.links import LinkDto, PoolDto
-    from app.kernel.ids import LinkId, PoolId
+    from app.contexts.links.application.dto.pixels import PixelDto
+    from app.kernel.ids import LinkId, PixelId, PoolId
     from tests.identity_support import ORG_A
     from tests.unit.test_persistence_boundaries import _Cursor
 
     actor = Principal(issuer.url, "subject", "client", ORG_A, frozenset(), 1, "token")
     now = datetime.now(UTC)
     result = (
-        PoolDto(PoolId.new(), "Launch", 2, now)
+        PixelDto(PixelId.new(), "a" * 32, "delivery", now)
+        if action == "CreatePixelCommand"
+        else PoolDto(PoolId.new(), "Launch", 2, now)
         if action in {"ReservePoolCommand", "RenamePoolCommand"}
-        else LinkDto(LinkId.new(), "code123", "https://example.com", None, None, True, now, now)
+        else LinkDto(
+            LinkId.new(),
+            "code123",
+            "https://example.com",
+            None,
+            None,
+            True,
+            now,
+            now,
+            pool_id=PoolId.new(),
+        )
         if action == "CreateLinkCommand"
         else None
     )
-    snapshot = {"value": json.loads(json.dumps(asdict(result), default=str)) if result else None}
+    values = json.loads(json.dumps(asdict(result), default=str)) if result else None
+    if result:
+        kind = {LinkDto: "lnk", PoolDto: "lpl", PixelDto: "lpx"}[type(result)]
+        values["id"] = f"{kind}_{result.id.uuid.hex}"
+        if isinstance(result, LinkDto):
+            values["pool_id"] = f"lpl_{result.pool_id.uuid.hex}"
+    snapshot = {"value": values}
     connection = AsyncMock()
     connection.execute.return_value = _Cursor(row=("digest", snapshot, True))
     repository = PostgresLinkRepository(connection)
     await repository.remember(actor, action, "key", result)
+    assert connection.execute.call_args.args[1][0].obj == snapshot
     replay = await repository.replay(actor, action, "key", "digest")
     assert replay.replayed and replay.value == result
     connection.execute.return_value = _Cursor(row=("digest", None, True))

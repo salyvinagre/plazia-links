@@ -302,7 +302,6 @@ async def test_startup_composes_readonly_schema_and_closes_runtime(monkeypatch, 
 
 
 def test_domain_validation_rejects_private_ambiguous_and_reserved_inputs():
-    from shared_kernel import CanonicalIds
 
     from app.contexts.links.domain.link import Destination, LinkDraft, LinkPatch, PublicCode
     from app.kernel.ids import LinkId, PoolId
@@ -329,8 +328,11 @@ def test_domain_validation_rejects_private_ambiguous_and_reserved_inputs():
         LinkPatch(frozenset({"destination_url"}))
     with pytest.raises(ValueError):
         LinkPatch(frozenset({"is_active"}), is_active="yes")
-    assert isinstance(CanonicalIds.parse(str(LinkId.new())), LinkId)
-    assert isinstance(CanonicalIds.parse(str(PoolId.new())), PoolId)
+    link = LinkId.new()
+    assert LinkId(str(link).upper()) == link
+    assert link != PoolId(uuid=link.uuid)
+    with pytest.raises(ValueError):
+        LinkId(link.v1_key)
 
 
 @pytest.mark.parametrize(

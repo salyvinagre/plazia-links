@@ -13,8 +13,8 @@ The same declarations govern drafts, patches and public command/query inputs
 through `AnnotatedFields`. Transport schemas publish the wire shape and bounds.
 Cross-field rules live on the owning domain object or command.
 
-Links owns compact UUIDv7 identifiers for links (`lnk_`), pools (`lpl_`),
-subscriptions (`lsb_`) and pixels (`lpx_`). Organization IDs come from
+Links publishes lowercase hyphenated UUIDv7s for links, pools and pixels.
+Subscription IDs remain internal UUIDs. Organization IDs come from
 `shared_identity`. PostgreSQL stores UUIDs. Public codes are case-sensitive
 lookup keys for URLs and stay stable across activation and edits.
 

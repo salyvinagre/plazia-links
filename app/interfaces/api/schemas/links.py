@@ -1,8 +1,8 @@
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, AwareDatetime, EmailStr, Field
+from pydantic import AwareDatetime, EmailStr, Field
 from shared_http import PageTokenBinding, PageTokenCodec, PageTokenError
-from shared_http.fastapi import ApiRequest, ApiResponse
+from shared_http.fastapi import ApiRequest, ApiResponse, Uuid7Text
 
 from app.contexts.access.contracts import Principal
 from app.contexts.links.contracts import (
@@ -20,13 +20,11 @@ from app.contexts.links.contracts import (
 from app.kernel.ids import LinkId, PoolId
 
 LinkIdText = Annotated[
-    str,
-    AfterValidator(LinkId.normalize),
+    Uuid7Text,
     Field(min_length=36, max_length=36, description="Canonical link identifier."),
 ]
 PoolIdText = Annotated[
-    str,
-    AfterValidator(PoolId.normalize),
+    Uuid7Text,
     Field(min_length=36, max_length=36, description="Canonical pool identifier."),
 ]
 
@@ -128,13 +126,14 @@ class Pagination(ApiRequest):
     )
 
     def bindings(self, actor: Principal) -> dict[str, PageTokenBinding]:
+        pool = getattr(self, "pool_id", None)
         return {
             "issuer": actor.issuer,
             "organization": str(actor.organization_id),
             "subject": actor.subject,
             "client": actor.client_id,
             "limit": self.limit,
-            "pool": getattr(self, "pool_id", None),
+            "pool": PoolId(pool).v1_key if pool else None,
         }
 
     def page(self, actor: Principal, resource: str) -> int:

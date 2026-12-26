@@ -61,7 +61,8 @@ async def list_links(
             total=result.total,
         ),
         NavigationFacts(
-            next_token=filters.next_token(actor, "links", result.page, result.has_next)
+            query=(("pool_id", filters.pool_id),) if filters.pool_id else (),
+            next_token=filters.next_token(actor, "links", result.page, result.has_next),
         ),
     )
 

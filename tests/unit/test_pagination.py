@@ -42,10 +42,11 @@ async def test_forward_navigation_is_bounded_and_scope_bound(identity_client, is
     pool = first["items"][0]["id"]
     rows = (
         await identity_client.get(
-            "/api/v1/links", headers=headers, params={"pool_id": pool, "limit": 1}
+            "/api/v1/links", headers=headers, params={"pool_id": pool.upper(), "limit": 1}
         )
     ).json()
     continuation = rows["_links"]["next"]["href"]
+    assert pool in continuation and pool in rows["_links"]["self"]["href"]
     assert len((await identity_client.get(continuation, headers=headers)).json()["items"]) == 1
     assert (
         await identity_client.get(

@@ -111,7 +111,7 @@ async def test_repository_maps_database_uuids_to_canonical_ids_and_scopes_pages(
     assert result.total == 1 and result.page == 2 and result.page_size == 10
     assert result.items[0].id == LinkId(uuid=link_uuid)
     assert result.items[0].pool_id == PoolId(uuid=pool_uuid)
-    assert str(result.items[0].id) == f"lnk_{link_uuid.hex}"
+    assert str(result.items[0].id) == str(link_uuid)
     assert connection.calls[0][1] == (organization.uuid, pool_uuid)
     assert connection.calls[1][1] == (organization.uuid, pool_uuid, 10, 10)
 

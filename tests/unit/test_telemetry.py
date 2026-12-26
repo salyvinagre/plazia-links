@@ -135,4 +135,5 @@ def test_resource_identity_rejects_unversioned_and_ambiguous_bases(base):
     with pytest.raises(ValueError):
         ApiContract.validate_base(base)
     ApiContract.validate_base("https://links.example/api/v1")
-    assert ApiContract.resource("links", "lnk_example") == "/api/v1/links/lnk_example"
+    link = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4051"
+    assert ApiContract.resource("links", link) == f"/api/v1/links/{link}"

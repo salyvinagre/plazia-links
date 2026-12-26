@@ -3,6 +3,7 @@
 import asyncio
 import struct
 from unittest.mock import AsyncMock, Mock
+from uuid import UUID
 
 import pytest
 
@@ -40,7 +41,12 @@ async def test_delivery_statistics_and_replay(identity_client, issuer, identity_
     assert created.status_code == 201
     value = created.json()
     path = "/api/v1/pixels/" + value["id"]
-    assert value["id"].startswith("lpx_") and created.headers["Location"] == path
+    identifier = UUID(value["id"])
+    assert identifier.version == 7 and str(identifier) == value["id"]
+    assert created.headers["Location"] == path
+    assert (
+        await identity_client.get(f"/api/v1/pixels/lpx_{identifier.hex}", headers=headers)
+    ).status_code == 422
     assert value["reference"] == "delivery-1842" and "statistics" not in value
     assert (await identity_client.get(path, headers=headers)).json()["statistics"]["requests"] == 0
     head = await identity_client.head(value["image_url"])
