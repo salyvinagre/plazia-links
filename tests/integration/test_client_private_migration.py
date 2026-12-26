@@ -20,7 +20,7 @@ from app.contexts.access.domain.principal import Principal
 from app.contexts.links.application.dto.links import LinkDto, PoolDto
 from app.contexts.links.contracts import CreateLinkCommand, ReservePoolCommand
 from app.contexts.links.domain.link import Entropy, IdempotencyConflictError, LinkDraft, Visibility
-from app.kernel.ids import LinkId, PoolId
+from app.kernel.ids import LinkId, PoolId, receipt_text
 from app.platform.composition import Container
 from app.platform.database import PostgresDatabase, PostgresUowFactory
 from tests.support import FixtureAuthority
@@ -152,9 +152,11 @@ async def test_upgrade_preserves_private_receipts_and_exact_input(upgrade_databa
                         if visibility is not None:
                             policy["visibility"] = "workload_private"
                         fingerprint = hashlib.sha256(
-                            json.dumps(payload, sort_keys=True, default=str).encode()
+                            json.dumps(payload, sort_keys=True, default=receipt_text).encode()
                         ).hexdigest()
-                        snapshot = json.loads(json.dumps(asdict(result), default=str))
+                        snapshot = json.loads(json.dumps(asdict(result), default=receipt_text))
+                        prefix = "lpl" if isinstance(result, PoolDto) else "lnk"
+                        assert snapshot["id"] == f"{prefix}_{result.id.uuid.hex}"
                         snapshot["visibility"] = "workload_private"
                         key = str(len(cases))
                         connection.execute(
