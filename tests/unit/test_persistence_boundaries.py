@@ -520,7 +520,10 @@ async def test_database_scope_sets_transaction_mode_and_shared_tenant_context(mo
     assert opened["organization_id"] == str(organization)
     assert opened["configuration"].organization_id_setting == "plazia.organization_id"
     assert any(query == "SET TRANSACTION READ WRITE" for query, _ in connection.calls)
-    assert any(params == (str(organization), True) for _, params in connection.calls)
+    assert any(
+        params == (str(organization), True, "links, access, platform, public", True)
+        for _, params in connection.calls
+    )
 
 
 class _CommandScope:
