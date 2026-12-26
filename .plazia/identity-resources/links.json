@@ -15,6 +15,13 @@
       "initiate_login_path": "/login"
     },
     {
+      "ref": "compliance-quotes",
+      "name": "plazia-compliance-quotes",
+      "type": "m2m",
+      "organization": "default",
+      "environment": "selected"
+    },
+    {
       "ref": "delivery",
       "name": "plazia-links-delivery",
       "type": "m2m",
@@ -55,6 +62,11 @@
       ]
     },
     {
+      "application": "compliance-quotes",
+      "api": {"ref": "links"},
+      "scopes": [{"ref": "create"}, {"ref": "delete"}]
+    },
+    {
       "application": "delivery",
       "api": {"selector": "PLZI_DELIVERY_API_ID"},
       "scopes": [
@@ -75,6 +87,8 @@
     {"key": "PLZK_IDENTITY_DOMAIN", "source": "environment.preferred_issuer", "ref": "selected"},
     {"key": "PLZK_IDENTITY_CLIENT_ID", "source": "application.client_id", "ref": "links"},
     {"key": "PLZK_IDENTITY_CLIENT_SECRET", "source": "application.client_secret", "ref": "links"},
+    {"key": "PLZK_COMPLIANCE_CLIENT_ID", "source": "application.client_id", "ref": "compliance-quotes"},
+    {"key": "PLZK_COMPLIANCE_CLIENT_SECRET", "source": "application.client_secret", "ref": "compliance-quotes"},
     {"key": "PLZK_WORKER_DELIVERY_BUSINESS_ID", "source": "business.id"},
     {"key": "PLZK_WORKER_DELIVERY_ORGANIZATION_ID", "source": "application.organization_id", "ref": "delivery"},
     {"key": "PLZK_WORKER_DELIVERY_CLIENT_ID", "source": "application.client_id", "ref": "delivery"},

@@ -27,6 +27,12 @@ verified organization and the `links_operator` relation from
 `application:<app-id>` to `organization:<org-id>` in the admitted model.
 The OpenFGA owner writes that tuple. Printer uses `pools:create`, `links:read`,
 `links:update` and `links:delete` on the Links audience.
+The `plazia-compliance-quotes` workload uses the same operator relation for its
+default organization and only `links:create` and `links:delete`.
+Bind its client ID as private in the Links organization. Each quote uses one
+active high-entropy redirect with an opaque destination. Compliance owns expiry,
+revocation and permission to accept. Its private outbox publishes and retires
+redirects. Authorized merchants recover the encrypted URL through Compliance.
 Set extra trusted issuer origins in `[identity].machine_issuers` or
 `PLZK_IDENTITY_MACHINE_ISSUERS` (a JSON array of up to 16 origins). Only OAuth
 application subjects can use those issuers.

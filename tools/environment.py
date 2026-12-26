@@ -103,14 +103,19 @@ def build_registry() -> EnvRegistry:
             EnvVariable(
                 name=name,
                 env_class=EnvClass.GENERATED,
-                purpose="Identity API and scope IDs for approved external grants.",
+                purpose="Identity outputs for approved external grants.",
                 producer=EnvProducer.BOOTSTRAP,
                 consumer=EnvConsumer.ENVIRONMENT_PROVIDER,
                 surface=EnvSurface.INTERNAL,
                 category=EnvCategory.DOMAIN,
-                visibility=EnvVisibility.EXPORTED,
+                visibility=EnvVisibility.PRIVATE
+                if name.endswith("_SECRET")
+                else EnvVisibility.EXPORTED,
+                secret=name.endswith("_SECRET"),
             )
             for name in (
+                "PLZK_COMPLIANCE_CLIENT_ID",
+                "PLZK_COMPLIANCE_CLIENT_SECRET",
                 "PLZK_IDENTITY_DOMAIN",
                 "PLZK_IDENTITY_API_ID",
                 "PLZK_IDENTITY_LINK_READ_SCOPE_ID",
