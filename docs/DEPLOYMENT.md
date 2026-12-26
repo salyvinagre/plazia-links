@@ -71,7 +71,10 @@ The shared build uses the locked source allowlist and catalog base images.
 
 Native development uses loopback. Retained releases use the Compose release
 overlay, the admitted PostgreSQL and shared-services networks, and ingress
-for the API. `/health` verifies startup readiness. The public origin is
+for the API. Check `GET /readyz` directly on each private API authority to
+verify database and required rate limiter admission. `GET /healthz` only checks
+the process. The public host serves customer short codes at both paths.
+Release smoke verifies the home redirect to `/dashboard/links`. The public origin is
 `https://links-<environment>.liberalia.net` for preview and
 `https://links.liberalia.net` for production. The API uses that origin plus
 `/api/v1` for its audience. Production operations enter through the Plazia

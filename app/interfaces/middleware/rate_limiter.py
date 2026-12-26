@@ -3,11 +3,13 @@
 import hashlib
 from ipaddress import ip_address
 from typing import Any, cast
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from redis.exceptions import RedisError
 from shared_http.fastapi import ApiErrorResponse
+from shared_http.probes import HEALTH_PATH, READY_PATH
 from starlette.middleware.base import RequestResponseEndpoint
 
 from app.interfaces.public import public_failure
@@ -23,7 +25,12 @@ return {n, redis.call('TTL', KEYS[1])}
 def setup_rate_limiter(app: FastAPI, trusted_proxy_ips: frozenset[str] = frozenset()) -> None:
     @app.middleware("http")
     async def admission(request: Request, call_next: RequestResponseEndpoint) -> Response:
-        if request.url.path.startswith(("/static", "/health")):
+        if request.url.path.startswith("/static/") or (
+            request.method == "GET"
+            and request.url.path in (HEALTH_PATH, READY_PATH)
+            and request.url.hostname
+            != urlsplit(request.app.state.identity_config.public_base_url).hostname
+        ):
             return await call_next(request)
         category = (
             "login"

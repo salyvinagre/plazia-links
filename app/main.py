@@ -3,15 +3,17 @@
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from shared_http import PageTokenError
-from shared_http.fastapi import ApiErrorResponse, ApiResponse, install_linked
+from shared_http.fastapi import ApiErrorResponse, RuntimeProbes, install_linked
 from shared_http.fastapi.telemetry import FastApiHttpTelemetry
+from starlette.routing import Host
 
 from app.contexts.access.adapters.authorization import OpenFgaOrganizationAuthority
 from app.contexts.access.contracts import AccessDeniedError, AccessUnavailableError
@@ -39,10 +41,6 @@ from app.platform.persistence.schema import SchemaAuthority
 from app.platform.redis import close_redis, get_redis
 from app.platform.settings import IdentitySettings, Settings
 from app.platform.telemetry import build_telemetry
-
-
-class HealthResponse(ApiResponse):
-    status: Literal["ok"] = "ok"
 
 
 async def error_response(request: Request, exc: Exception) -> Response:
@@ -209,10 +207,11 @@ def create_app(
         "/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static"
     )
 
-    @application.get("/health", include_in_schema=False)
-    async def health() -> HealthResponse:
-        """Check that the process is running."""
-        return HealthResponse()
+    async def ready() -> bool:
+        database = application.state.database
+        if not await database.ready():
+            return False
+        return not config.rate_limit_enabled or await (await get_redis()).ping() is True
 
     @application.get("/", include_in_schema=False)
     async def home() -> Any:
@@ -223,7 +222,13 @@ def create_app(
     application.include_router(api_router)
     application.include_router(pixels_api_router)
     application.include_router(browser_router)
-    application.include_router(public_router)
+    # The public host owns every issued short code, including healthz and readyz.
+    # Direct container and ingress checks use the private listener authority.
+    public_host = urlsplit(identity.public_base_url).hostname
+    if not public_host:
+        raise ValueError("Links public host is required")
+    application.router.routes.append(Host(public_host, app=public_router))
+    RuntimeProbes(ready).install(application)
     install_linked(application)
     return application
 

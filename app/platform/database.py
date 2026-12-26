@@ -102,6 +102,13 @@ class PostgresDatabase:
                     pixels=PostgresPixelRepository(connection),
                 )
 
+    async def ready(self) -> bool:
+        if self._runtime is None:
+            return False
+        async with self._runtime.global_connection() as connection:
+            await connection.execute("SELECT 1")
+        return True
+
     async def close(self) -> None:
         """Close a pooled runtime; per-scope connections need no retained cleanup."""
 

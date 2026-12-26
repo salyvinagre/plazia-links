@@ -88,7 +88,15 @@ def live_application():
                 if process.poll() is not None:
                     raise AssertionError((output / "server-container.log").read_text())
                 try:
-                    if httpx2.get(base + "/health", timeout=0.5).status_code == 200:
+                    if (
+                        httpx2.get(
+                            base + "/readyz",
+                            headers={"Host": "localhost"},
+                            follow_redirects=False,
+                            timeout=1.5,
+                        ).status_code
+                        == 200
+                    ):
                         break
                 except httpx2.HTTPError:
                     pass

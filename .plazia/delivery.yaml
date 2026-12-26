@@ -244,9 +244,10 @@ delivery:
       smoke:
         base_url: https://${PLZ_RELEASE_HOSTNAME}
         checks:
-        - name: api-ready
-          path: /health
-          status: 200
+        - name: links-home
+          path: /
+          status: 303
+          response_headers: {Location: /dashboard/links}
       requires_shared_extensions:
       - salyvinagre/plazia:routestate
       resources:
@@ -266,7 +267,7 @@ delivery:
             scheme: http
             port: 8000
             readiness:
-              path: /health
+              path: /readyz
               status: 200
     environments:
       production:

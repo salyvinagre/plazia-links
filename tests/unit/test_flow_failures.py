@@ -231,3 +231,19 @@ async def test_create_code_retry_and_exhaustion(identity_client, issuer, identit
     )
     assert result.status_code == 409 and create_mock.await_count == 5
     identity_db.create = create
+
+
+@pytest.mark.parametrize("code", ["healthz", "readyz", "ReadyZ"])
+async def test_issued_probe_names_remain_public_short_codes(
+    identity_client, issuer, identity_db, code
+):
+    from dataclasses import replace
+
+    _, link = await reserved(identity_client, issuer)
+    key, row = next(iter(identity_db.links.items()))
+    destination = "https://destination.example/active"
+    identity_db.links[key] = replace(row, short_code=code, destination_url=destination)
+    reply = await identity_client.get("/" + code)
+    assert reply.headers["location"] == destination
+    home = await identity_client.get("/")
+    assert home.status_code == 303 and home.headers["location"] == "/dashboard/links"

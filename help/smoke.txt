@@ -8,7 +8,7 @@ USAGE
 
 VARIABLES
 RELEASE_ENV selects the owner environment. RELEASE_ID selects a retained deployment.
-Select the retained release to verify its /health readiness probe.
+Select the retained release to check that GET / returns 303 with Location /dashboard/links. The release router checks /readyz privately.
 
 VALUES
 preview, mvp, blue and green use preview policy. Only production uses

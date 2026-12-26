@@ -145,13 +145,16 @@ def test_public_routing_and_process_origins_share_the_retained_environment(envir
         selected.release.values["stack"]["env"], env=context, label="Links stack"
     )
     assert stack["PLZK_IDENTITY_PUBLIC_BASE_URL"] == selected.application_origin
+    (check,) = selected.release.values["smoke"]["checks"]
+    assert check["path"] == "/" and check["status"] == 303
+    assert check["response_headers"] == {"Location": "/dashboard/links"}
     web = selected.release.values["resources"]["web"]
     assert ReleaseExpansion.text(web["public"]["routes"][0]["hosts"][0], env=context) == expected
     assert web["ingress"] == {
         "service": "api",
         "scheme": "http",
         "port": 8000,
-        "readiness": {"path": "/health", "status": 200},
+        "readiness": {"path": "/readyz", "status": 200},
     }
 
 
@@ -347,7 +350,7 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
     assert migration["environment"]["FLYWAY_CONFIG_FILES"].endswith(
         ",/run/plazia/secrets/plzk_flyway_user.toml"
     )
-    assert "/health" in base["services"]["api"]["healthcheck"]["test"][-1]
+    assert base["services"]["api"]["healthcheck"]["test"][-1] == "/readyz"
     reader = base["services"]["delivery-reader"]
     assert reader["command"] == ["python", "-m", "worker.run", "--read-events"]
     assert reader["scale"] == 1

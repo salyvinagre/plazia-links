@@ -202,7 +202,13 @@ async def test_rate_admission_atomic_and_unavailable(application, monkeypatch):
     async with httpx2.AsyncClient(
         transport=httpx2.ASGITransport(app=application), base_url="http://127.0.0.1:8000"
     ) as client:
-        assert (await client.get("/health")).status_code == 200
+        assert (await client.get("http://api:8000/healthz")).json() == {"status": "ok"}
+        assert (await client.get("http://api:8000/readyz")).status_code == 503
+        redis.eval.assert_not_awaited()
+        assert (await client.get("/healthz")).status_code == 404
+        assert (await client.get("/readyz")).status_code == 404
+        assert (await client.get("/healthz-more")).status_code == 404
+        assert redis.eval.await_count == 3
         denied = await client.post("/unknown/subscriptions", headers={"X-Forwarded-For": "spoofed"})
         assert denied.status_code == 429 and denied.headers["retry-after"] == "30"
         assert "spoofed" not in redis.eval.await_args.args[2]
@@ -411,3 +417,25 @@ def test_managed_telemetry_rejects_missing_bindings(policy: str) -> None:
         config.telemetry_export_driver = "otel"
         with pytest.raises(ValueError, match="OTLP"):
             build_telemetry(config, "test")
+
+
+async def test_probes_require_the_private_authority_and_a_ready_database(application, monkeypatch):
+    import httpx2
+
+    from app.platform.settings import Settings
+
+    monkeypatch.setattr(Settings, "validate_runtime", lambda self: None)
+    application.state.database.ready = AsyncMock(return_value=True)
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=application), base_url="http://api:8000"
+    ) as client:
+        assert (await client.get("/readyz")).status_code == 503
+        async with application.router.lifespan_context(application):
+            health = await client.get("/healthz")
+            assert health.json() == {"status": "ok"}
+            application.state.database.ready.assert_not_awaited()
+            assert (await client.get("/readyz")).json() == {"status": "ready"}
+            application.state.database.ready.side_effect = RuntimeError("private")
+            assert (await client.get("/readyz")).json() == {"status": "not_ready"}
+            assert (await client.get("/health")).status_code == 404
+        assert (await client.get("/readyz")).status_code == 503
