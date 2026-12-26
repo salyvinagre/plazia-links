@@ -40,7 +40,7 @@ def job(attempts=1, parent=None, language="en"):
 
 def receipt(job):
     return MessageReceiptResponse(
-        message_id="message",
+        message_id="01900000-0000-7000-8000-000000000001",
         request_ref=job.intent.request_ref,
         created_at=NOW,
         expires_at=job.intent.expires_at,
@@ -62,7 +62,7 @@ async def test_admission_binds_id_but_does_not_set_sent(language, subject):
     client.submit_delivery.assert_awaited_once_with(
         work.intent, idempotency_key=work.intent.request_ref
     )
-    queue.bind_delivery.assert_awaited_once_with(work, "message")
+    queue.bind_delivery.assert_awaited_once_with(work, "01900000-0000-7000-8000-000000000001")
     assert work.intent.subject == subject
     assert work.intent.text_body.count("https://") == 1
     assert "https://links.example/private-code" in work.intent.text_body
@@ -90,7 +90,7 @@ async def test_cancelled_and_lost_response_do_not_bind_the_queued_intent():
         == 1
     )
     assert all(call.args[0] == work.intent for call in client.submit_delivery.await_args_list)
-    queue.bind_delivery.assert_awaited_once_with(work, "message")
+    queue.bind_delivery.assert_awaited_once_with(work, "01900000-0000-7000-8000-000000000001")
 
 
 async def test_empty_queue_does_no_delivery_io():

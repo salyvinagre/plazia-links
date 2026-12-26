@@ -60,7 +60,7 @@ async def test_claims_recovery_bounded_retries_and_runtime_roles(postgres_urls):
             consumer_id=str(consumer.uuid),
             business_id=business,
             message=MessageProjectionDto(
-                message_id="accepted-message",
+                message_id="01900000-0000-7000-8000-000000000001",
                 request_ref=first.intent.request_ref,
                 channel=MessageChannelRequest.model_validate(first.intent.channel.model_dump()),
                 state="accepted",
@@ -74,7 +74,7 @@ async def test_claims_recovery_bounded_retries_and_runtime_roles(postgres_urls):
         event = IntegrationEventEnvelope.create(
             event_type="delivery.message.status_changed",
             producer="plazia-delivery",
-            subject="messages/accepted-message",
+            subject="messages/01900000-0000-7000-8000-000000000001",
             partition_key=feed_scope,
             payload=fact.model_dump(mode="json"),
             occurred_at=now,
@@ -87,9 +87,9 @@ async def test_claims_recovery_bounded_retries_and_runtime_roles(postgres_urls):
             assert await before.fetchone() == (None,)
         assert await inbox.receive((event,), checkpoint=(None, "page-one"))
         assert await inbox.apply_one(queue.apply_delivery)
-        await queue.bind_delivery(first, "accepted-message")
+        await queue.bind_delivery(first, "01900000-0000-7000-8000-000000000001")
         with pytest.raises(ValueError, match="conflicts"):
-            await queue.bind_delivery(first, "conflicting-message")
+            await queue.bind_delivery(first, "01900000-0000-7000-8000-000000000002")
         async with PostgresConnectionContext.open(urls.owner) as connection:
             after = await connection.execute(
                 "SELECT sent_at FROM platform.activation_emails WHERE id=%s",

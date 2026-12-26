@@ -8,6 +8,7 @@ from shared_delivery.channels import BeneficiaryRequest, EmailSenderOptionsDto
 from shared_delivery.constants import DISCOVERY_COMPLETED_EVENT, MESSAGE_STATUS_CHANGED_EVENT
 from shared_delivery.email import EmailChannelChoiceDto, SubmitEmailMessageRequest
 from shared_delivery.events import MessageStatusChangedPayloadDto
+from shared_delivery.ids import DeliveryMessageId
 from shared_messaging import IntegrationEventEnvelope
 from shared_observability.telemetry import TelemetryService
 from shared_persistence import PostgresConnectionContext
@@ -94,12 +95,13 @@ class PostgresDeliveryQueue:
         )
 
     async def bind_delivery(self, job: EmailJobDto, message_id: str) -> None:
+        binding = DeliveryMessageId(message_id).v1_key
         async with PostgresConnectionContext.open(self._url) as connection:
             async with connection.transaction():
                 cursor = await connection.execute(
                     "UPDATE platform.activation_emails SET delivery_message_id=%s WHERE id=%s "
                     "AND (delivery_message_id IS NULL OR delivery_message_id=%s)",
-                    (message_id, job.id, message_id),
+                    (binding, job.id, binding),
                 )
                 if cursor.rowcount == 0:
                     current = await connection.execute(
@@ -136,8 +138,9 @@ class PostgresDeliveryQueue:
         if row is None:
             return
         payload, bound_id, revision = row
+        binding = DeliveryMessageId(message.message_id).v1_key
         intent = SubmitEmailMessageRequest.model_validate(payload)
-        if bound_id not in (None, message.message_id) or not fact.matches_intent(
+        if bound_id not in (None, binding) or not fact.matches_intent(
             intent, partition=event.partition_key
         ):
             raise ValueError("Delivery status conflicts with the Links activation intent")
@@ -151,7 +154,7 @@ class PostgresDeliveryQueue:
             "sent_at=coalesce(sent_at,%s),attempts=CASE WHEN %s THEN 5 ELSE attempts END "
             "WHERE id=%s",
             (
-                message.message_id,
+                binding,
                 message.revision,
                 accepted_at,
                 message.state in {"failed", "expired", "unknown_final"},

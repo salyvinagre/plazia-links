@@ -205,7 +205,7 @@ def test_reserve_subscribe_activate_and_delivery(live_application):
                 _capture_mail, request.recipient, request.subject, request.text_body
             )
             return MessageReceiptResponse(
-                message_id="fixture-message",
+                message_id="01900000-0000-7000-8000-000000000001",
                 request_ref=request.request_ref,
                 created_at=datetime.now(UTC),
                 expires_at=request.expires_at,
