@@ -337,6 +337,11 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
     for name in ("schema-prepare", "schema-migrate", "schema-finish"):
         assert services[name]["networks"] == ["postgres"]
     worker = services["activation-email"]["environment"]
+    for signal in ("LOGS", "METRICS", "TRACES"):
+        selector = f"PLZK_TELEMETRY_OTLP_{signal}_ENDPOINT"
+        endpoint = "${" + selector + ":-}"
+        assert services["api"]["environment"][selector] == endpoint
+        assert worker[f"PLZK_WORKER_TELEMETRY_OTLP_{signal}_ENDPOINT"] == endpoint
     assert set(worker) == {
         "PLZK_WORKER_TELEMETRY_OTLP_LOGS_ENDPOINT",
         "PLZK_WORKER_TELEMETRY_OTLP_METRICS_ENDPOINT",

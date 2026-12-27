@@ -412,13 +412,24 @@ def test_every_process_rejects_secrets_in_other_toml_sections(
             model()
 
 
-@pytest.mark.parametrize("policy", ["preview", "production"])
-def test_managed_telemetry_rejects_missing_bindings(policy: str) -> None:
+def test_preview_telemetry_skips_absent_collector_but_rejects_partial_bindings() -> None:
     from app.platform.settings import Settings, WorkerSettings
     from app.platform.telemetry import build_telemetry
 
     for settings in (Settings, WorkerSettings):
-        config = settings(environment=policy)
+        config = settings(environment="preview", telemetry_export_driver="otel")
+        build_telemetry(config, "test").shutdown()
+        config.telemetry_otlp_logs_endpoint = "https://collector.test/v1/logs"
+        with pytest.raises(ValueError, match="OTLP"):
+            build_telemetry(config, "test")
+
+
+def test_production_telemetry_rejects_missing_bindings() -> None:
+    from app.platform.settings import Settings, WorkerSettings
+    from app.platform.telemetry import build_telemetry
+
+    for settings in (Settings, WorkerSettings):
+        config = settings(environment="production")
         with pytest.raises(ValueError, match="OpenTelemetry"):
             build_telemetry(config, "test")
         config.telemetry_export_driver = "otel"
