@@ -82,9 +82,10 @@ root aggregate. Select a destination enabled by the
 [release declaration](../.plazia/delivery.yaml).
 
 The preview sessions dependency supplies the restricted Redis URL, CA endpoint,
-root fingerprint and shared-services network. The API bootstraps trust from
-the pinned root before it starts and supplies that root to TLS Redis
-connections. Production supplies Redis and CA bindings through the root
+root fingerprint and network bindings. The API uses the pinned root for TLS
+Redis connections. Delivery workers fetch the same root over the PKI network
+and use the shared egress network for HTTPS calls to Identity and Delivery.
+Only the API joins ingress. Production supplies Redis and CA bindings through the root
 release. The Identity dependency supplies the OpenFGA endpoint, store
 and published model. Identity's hooks enroll the Links browser client, API
 resource and Delivery client before startup. A missing retained credential

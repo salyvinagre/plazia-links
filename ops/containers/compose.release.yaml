@@ -19,7 +19,7 @@ services:
     networks: [postgres, plazia-edge, plazia-services]
   activation-email: &delivery-runtime
     entrypoint: [/bin/sh, /usr/local/bin/step-tls, root]
-    networks: [postgres, plazia-services]
+    networks: [postgres, plazia-services, plazia-pki, egress]
     environment:
       PLZK_WORKER_TELEMETRY_OTLP_LOGS_ENDPOINT: ${PLZK_TELEMETRY_OTLP_LOGS_ENDPOINT:-}
       PLZK_WORKER_TELEMETRY_OTLP_METRICS_ENDPOINT: ${PLZK_TELEMETRY_OTLP_METRICS_ENDPOINT:-}
@@ -44,4 +44,10 @@ networks:
     external: true
   plazia-services:
     name: ${PLAZIA_SERVICES_NETWORK:?Select the shared services network}
+    external: true
+  plazia-pki:
+    name: ${PLZ_PKI_NETWORK:?CA network binding required}
+    external: true
+  egress:
+    name: ${PLZ_RELEASE_POOL_EGRESS_NETWORK:?Select the shared egress network}
     external: true

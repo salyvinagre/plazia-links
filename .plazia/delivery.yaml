@@ -182,6 +182,8 @@ delivery:
         networks:
         - ${PLZ_EDGE_NETWORK}
         - ${PLAZIA_SERVICES_NETWORK}
+        - ${PLZ_PKI_NETWORK}
+        - ${PLZ_RELEASE_POOL_EGRESS_NETWORK}
         - ${PLZ_POSTGRES_NETWORK}
         env:
           PLZK_IDENTITY_PUBLIC_BASE_URL: https://${PLZ_RELEASE_HOSTNAME}
@@ -348,6 +350,8 @@ delivery:
         unit: main-sessions
       outputs:
         PLAZIA_SERVICES_NETWORK: PLAZIA_SERVICES_NETWORK
+        PLZ_PKI_NETWORK: PLZ_PKI_NETWORK
+        PLZ_RELEASE_POOL_EGRESS_NETWORK: PLZ_RELEASE_POOL_EGRESS_NETWORK
         PLZ_PKI_ROOT_FINGERPRINT: PLZ_PKI_ROOT_FINGERPRINT
         PLZ_PKI_CA_URL: PLZ_PKI_CA_URL
       secret_outputs:

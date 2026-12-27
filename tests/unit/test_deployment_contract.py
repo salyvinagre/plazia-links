@@ -116,6 +116,7 @@ def test_ordered_deployment_projection_is_consumed_by_each_runtime(
         configurations=configurations,
         directory=tmp_path,
     )
+    assert projection is not None
     config_file = projection.resolved[0].path
     monkeypatch.setenv("PLZK_CONFIG_FILE", str(config_file))
     expected = "production" if environment == "production" else "preview"
@@ -197,6 +198,8 @@ def test_provider_claim_keeps_owner_api_worker_credentials_distinct():
 def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
     from urllib.parse import urlsplit
 
+    from fastapi.openapi.models import OAuth2
+    from fastapi.routing import APIRoute
     from plazia_tooling.release.environment_provider import resolve_environment_provider
     from plazia_tooling.release.hooks import (
         HookExecutionPhase,
@@ -246,7 +249,7 @@ def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
     client, api, grant = apps["links"], document.apis[0], grants["links"]
     origin = IdentitySettings(public_base_url=selected.application_origin)
     assert client.redirect_urls == [origin.redirect_uri]
-    routes = {route.path for route in router.routes}
+    routes = {route.path for route in router.routes if isinstance(route, APIRoute)}
     assert all(
         urlsplit(url).path in routes for url in [*client.logout_urls, client.initiate_login_uri]
     )
@@ -275,6 +278,8 @@ def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
         output.key == "PLZK_IDENTITY_AUDIENCE" and output.source == "api.audience"
         for output in document.outputs
     )
+    assert isinstance(oauth.model, OAuth2)
+    assert oauth.model.flows.authorizationCode is not None
     assert {scope.key for scope in api.scopes} == set(oauth.model.flows.authorizationCode.scopes)
     assert grant.application == client.ref and grant.api.ref == api.ref
     assert {scope.ref for scope in grant.scopes} == {scope.ref for scope in api.scopes}
@@ -310,6 +315,7 @@ def test_shared_secret_projection_mounts_credentials_only_into_their_consumers(t
         attachments=values["secret_attachments"],
         environment_attachments=values.get("secret_environment"),
     )
+    assert projection is not None
     payload = yaml.safe_load(projection.compose_file.read_text())["services"]
     api = payload["api"]["environment"]
     worker = payload["activation-email"]["environment"]
@@ -333,7 +339,13 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
     topology = yaml.safe_load((ROOT / "ops/containers/compose.release.yaml").read_text())
     services = topology["services"]
     assert set(services["api"]["networks"]) == {"postgres", "plazia-edge", "plazia-services"}
-    assert set(services["activation-email"]["networks"]) == {"postgres", "plazia-services"}
+    assert set(services["activation-email"]["networks"]) == {
+        "postgres",
+        "plazia-services",
+        "plazia-pki",
+        "egress",
+    }
+    assert topology["networks"]["plazia-pki"]["name"].startswith("${PLZ_PKI_NETWORK:?")
     for name in ("schema-prepare", "schema-migrate", "schema-finish"):
         assert services[name]["networks"] == ["postgres"]
     worker = services["activation-email"]["environment"]
@@ -380,6 +392,8 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
         environment="preview", destination="remote", env={}
     )
     assert remote.release.values["stack"]["env"]["PLZK_FLYWAY_PROJECT"] == "./flyway"
+    assert "${PLZ_PKI_NETWORK}" in remote.release.values["stack"]["networks"]
+    assert "${PLZ_RELEASE_POOL_EGRESS_NETWORK}" in remote.release.values["stack"]["networks"]
     (artifact,) = ReleaseRemoteComposeArtifact.from_sequence(
         remote.release.values["artifacts"], env={}, deploy_dir="/retained/links", label="Links SQL"
     )
@@ -440,6 +454,9 @@ def test_preview_enables_local_and_remote_links(environment):
     assert remote.target.values["deploy_dir"] == "/var/tmp/plazia"
     assert config.resolve(environment=environment, destination="local").enabled
     dependencies = DependencyCatalog.from_repo(ROOT).for_plan(environment, DependencyPhase.BEFORE)
+    (sessions,) = (dependency for dependency in dependencies if dependency.name == "sessions")
+    assert sessions.outputs["PLZ_PKI_NETWORK"] == "PLZ_PKI_NETWORK"
+    assert sessions.outputs["PLZ_RELEASE_POOL_EGRESS_NETWORK"] == "PLZ_RELEASE_POOL_EGRESS_NETWORK"
     (identity,) = (dependency for dependency in dependencies if dependency.name == "identity")
     assert not identity.lifecycle
     assert identity.secret_outputs["PLZK_OPENFGA_MODEL_ID"] == "PLZI_AUTHZ_MODEL_ID"
