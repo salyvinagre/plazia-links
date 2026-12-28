@@ -175,17 +175,17 @@ def test_provider_claim_keeps_owner_api_worker_credentials_distinct():
         assert role.create == role.inherit == (role.key == "links_owner")
     assert {role.placeholder for role in claim.roles} == {None, "appRole", "workerRole"}
     declared = yaml.safe_load((ROOT / ".plazia/delivery.yaml").read_text())
-    dependency = declared["delivery"]["dependencies"]["plazia-postgres-links"]
+    dependency = declared["delivery"]["dependencies"]["postgres"]
     assert set(dependency["secret_outputs"].values()) == set(claim.secret_outputs)
     selected = ReleaseConfig.from_repo(ROOT).resolve(environment="preview", env={})
     assert selected.release.values["dependencies"] == [
-        "plazia-postgres-links",
+        "postgres",
         "identity",
-        "plazia-observability-preview",
+        "telemetry-preview",
         "sessions",
         "delivery",
     ]
-    parsed = DependencyConfig.from_mapping("plazia-postgres-links", dependency, repo_root=ROOT)
+    parsed = DependencyConfig.from_mapping("postgres", dependency, repo_root=ROOT)
     assert parsed.infrastructure is not None
     provision = parsed.infrastructure.resolve(
         release_environment="preview", label="Links PostgreSQL"

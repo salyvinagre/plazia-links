@@ -85,7 +85,7 @@ delivery:
     registry_provider: tools.environment:build_registry
     common:
       enabled: false
-      dependencies: [plazia-postgres-links, identity, 'plazia-observability-{policy.kind}']
+      dependencies: [postgres, identity, 'telemetry-{policy.kind}']
       owner_lifecycle:
         stateless: false
         capabilities: [database]
@@ -293,7 +293,7 @@ delivery:
         - PLZK_WORKER_DELIVERY_SENDER
         - PLZ_PKI_ROOT_FINGERPRINT
         - PLZ_PKI_CA_URL
-        dependencies: [plazia-postgres-links, identity, 'plazia-observability-{policy.kind}', sessions, delivery]
+        dependencies: [postgres, identity, 'telemetry-{policy.kind}', sessions, delivery]
       production:
         kind: production
         configuration:
@@ -311,7 +311,7 @@ delivery:
         backend_network: plazia-edge
         deploy_dir: /var/tmp/plazia
   dependencies:
-    plazia-observability-production: &passive-observability
+    telemetry-production: &passive-observability
       infrastructure:
         repository: ../plazia-operations
         capability: observability-production
@@ -323,7 +323,8 @@ delivery:
         PLZK_TELEMETRY_OTLP_TRACES_ENDPOINT: PLZO_OBSERVABILITY_OTLP_TRACES_ENDPOINT
       secret_outputs:
         PLZK_TELEMETRY_OTLP_HEADERS: PLZO_OBSERVABILITY_OTLP_HEADERS
-    plazia-observability-preview:
+    telemetry-preview:
+      optional: true
       <<: *passive-observability
       infrastructure:
         repository: ../plazia-operations
@@ -356,7 +357,7 @@ delivery:
         PLZ_PKI_CA_URL: PLZ_PKI_CA_URL
       secret_outputs:
         PLZK_REDIS_URL: PLZK_REDIS_URL
-    plazia-postgres-links:
+    postgres:
       phase: before
       infrastructure:
         repository: ../plazia
