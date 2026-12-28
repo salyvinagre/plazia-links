@@ -29,9 +29,8 @@ The generated `/openapi.json` owns the management wire contract. The
 [architecture](../../../docs/ARCHITECTURE.md) and
 [Identity contract](../../../docs/IDENTITY.md) describe ownership.
 
-## Acceptance
+## Contract examples
 
-The [pool feature](../../../tests/acceptance/features/link_pools.feature) covers
-reserve, subscribe and activate. The Make lanes exercise access, transaction and
-browser behavior with disposable fixtures. See the current
-[review](review.md) and [validation evidence](validation.md).
+[Pool scenarios](../../../tests/acceptance/features/link_pools.feature) cover reservation,
+subscription and activation. [Design decisions](decisions.md) ·
+[Regression cases](review.md) · [Evidence scope](validation.md)
