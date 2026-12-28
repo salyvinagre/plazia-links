@@ -1653,12 +1653,14 @@ version = "0.1.0"
 source = { editable = "../plazia/packages/plazia-feature" }
 dependencies = [
     { name = "openfeature-sdk" },
+    { name = "plazia-kernel" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "gofeatureflag-python-provider", marker = "extra == 'go-feature-flag'", specifier = ">=1.3.0,<2" },
     { name = "openfeature-sdk", specifier = ">=0.10.0,<1" },
+    { name = "plazia-kernel", editable = "../plazia/packages/plazia-kernel" },
 ]
 provides-extras = ["go-feature-flag"]
 
