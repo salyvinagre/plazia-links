@@ -82,7 +82,7 @@ async def test_operator_selects_only_configured_organization_issuers(
     org = OrganizationId.new()
     args = ["bind-organization", str(org), "--name", "Printer", "--private-client", "printer"]
     assert await OperatorCli.router().run_async([*args, "--issuer", machine]) == 0
-    bind.assert_awaited_once_with(machine, org, "Printer", ("printer",))
+    bind.assert_awaited_once_with(machine, org, "Printer", ("printer",), initial=False)
     assert (
         await OperatorCli.router().run_async(
             ["disable-organization", str(org), "--issuer", machine]
