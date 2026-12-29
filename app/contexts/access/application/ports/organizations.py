@@ -21,5 +21,7 @@ class OrganizationRepository(Protocol):
         organization_id: OrganizationId,
         name: str,
         private_clients: tuple[str, ...] = (),
+        *,
+        initial: bool = False,
     ) -> None: ...
     async def disable(self, issuer: str, organization_id: OrganizationId) -> None: ...

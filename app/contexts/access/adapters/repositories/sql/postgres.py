@@ -33,16 +33,25 @@ class PostgresOrganizationRepository(OrganizationRepository):
         organization_id: OrganizationId,
         name: str,
         private_clients: tuple[str, ...] = (),
+        *,
+        initial: bool = False,
     ) -> None:
+        conflict = (
+            "DO NOTHING"
+            if initial
+            else """
+            DO UPDATE SET name = EXCLUDED.name, is_active = true,
+                private_clients = EXCLUDED.private_clients, updated_at = clock_timestamp()
+        """
+        )
         await self._connection.execute(
             """
             INSERT INTO access.organizations
                 (issuer, organization_id, name, is_active, private_clients)
             VALUES (%s, %s, %s, true, %s)
-            ON CONFLICT (issuer, organization_id) DO UPDATE
-            SET name = EXCLUDED.name, is_active = true, private_clients = EXCLUDED.private_clients,
-                updated_at = clock_timestamp()
-            """,
+            ON CONFLICT (issuer, organization_id)
+            """
+            + conflict,
             (issuer, organization_id.uuid, name, list(private_clients)),
         )
 

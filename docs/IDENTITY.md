@@ -26,8 +26,12 @@ OAuth workloads need a signed application credential whose actor and subject
 are the same UUIDv7, the resource scopes, a
 verified organization and the `links_operator` relation from
 `application:<app-id>` to `organization:<org-id>` in the admitted model.
-The OpenFGA owner writes that tuple. Printer uses `pools:create`, `links:read`,
-`links:update` and `links:delete` on the Links audience.
+[Links](../.plazia/identity-resources/links.json) approves Printer for
+`pools:create`, `links:read`, `links:update` and `links:delete`. Identity
+checks the TradeScale application, issuer and organization, initializes the
+exact grant and projects the operator relation. Links initializes the private
+client once. Repeat deployments verify both owners’ decisions without
+restoring withdrawn access.
 The `plazia-compliance-quotes` workload uses the same operator relation for its
 default organization and only `links:create` and `links:delete`.
 Bind its client ID as private in the Links organization. Each quote uses one

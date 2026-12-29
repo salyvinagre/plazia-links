@@ -72,6 +72,9 @@ class OperatorCli:
                 (
                     CommandOption("--name", required=True, help="Organization display name."),
                     CommandOption(
+                        "--initial", is_flag=True, help="Only initialize a missing binding."
+                    ),
+                    CommandOption(
                         "--private-client",
                         multiple=True,
                         help="Client ID required to use private links.",
@@ -129,6 +132,7 @@ class OperatorCli:
                                 tuple[object, ...], invocation.value("private_client")
                             )
                         ),
+                        initial=invocation.bool("initial"),
                     )
                     if self.action == "bind-organization"
                     else DisableOrganizationCommand(issuer, org)

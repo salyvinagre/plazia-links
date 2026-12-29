@@ -5,6 +5,9 @@ services:
     networks: [postgres]
   schema-finish:
     networks: [postgres]
+    environment:
+      PLZK_IDENTITY_ISSUER:
+      PLZK_IDENTITY_MACHINE_ISSUERS: ${PLZK_IDENTITY_MACHINE_ISSUERS:-[]}
   api:
     entrypoint: [/bin/sh, /usr/local/bin/step-tls, root]
     command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, '8000', --no-access-log, --no-proxy-headers]

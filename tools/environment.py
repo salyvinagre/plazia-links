@@ -64,7 +64,7 @@ def build_registry() -> EnvRegistry:
     variables = []
     for model in (Settings, WorkerSettings, IdentitySettings, OwnerSettings):
         for name, field in model.model_fields.items():
-            selector = str(model.model_config["env_prefix"]) + name.upper()
+            selector = str(model.model_config.get("env_prefix", "")) + name.upper()
             secret = field.annotation is SecretStr
             generated = selector in _GENERATED
             required = selector in _REQUIRED
@@ -118,10 +118,6 @@ def build_registry() -> EnvRegistry:
                 "PLZK_COMPLIANCE_CLIENT_SECRET",
                 "PLZK_IDENTITY_DOMAIN",
                 "PLZK_IDENTITY_API_ID",
-                "PLZK_IDENTITY_LINK_READ_SCOPE_ID",
-                "PLZK_IDENTITY_LINK_UPDATE_SCOPE_ID",
-                "PLZK_IDENTITY_LINK_DELETE_SCOPE_ID",
-                "PLZK_IDENTITY_POOL_CREATE_SCOPE_ID",
             )
         )
         + (

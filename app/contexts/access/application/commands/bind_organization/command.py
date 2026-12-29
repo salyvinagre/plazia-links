@@ -11,6 +11,7 @@ class BindOrganizationCommand:
     organization_id: Annotated[OrganizationId, CanonicalIdField(OrganizationId)]
     name: Annotated[str, Text(), Length(maximum=100)]
     private_clients: tuple[str, ...] = ()
+    initial: bool = False
 
     def __post_init__(self) -> None:
         AnnotatedFields.normalize(self)

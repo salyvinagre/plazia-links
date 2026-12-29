@@ -43,6 +43,7 @@ class MemoryRepository:
         self.owners = {}
         self.pool_rows = {}
         self.subscriptions = set()
+        self.language = "en"
         self.jobs = set()
         self.audits = []
         self.public_locked = False
@@ -108,7 +109,9 @@ class MemoryRepository:
     async def find(self, issuer, organization_id):
         return self.bindings.get(organization_id) if issuer == self.issuer else None
 
-    async def bind(self, issuer, organization_id, name, private_clients=()):
+    async def bind(self, issuer, organization_id, name, private_clients=(), *, initial=False):
+        if initial and organization_id in self.bindings:
+            return
         self.bindings[organization_id] = OrganizationDto(
             organization_id, name, True, private_clients
         )

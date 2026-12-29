@@ -1,7 +1,16 @@
 import re
+from unittest.mock import Mock
 
 import pytest
+from shared_identity import OrganizationId
+from shared_messaging.invocation import Invocation
 
+from app.contexts.access.application.commands.bind_organization.command import (
+    BindOrganizationCommand,
+)
+from app.contexts.access.application.commands.bind_organization.handler import (
+    BindOrganizationHandler,
+)
 from app.contexts.links.domain.link import (
     Entropy,
     InvalidLinkError,
@@ -9,6 +18,7 @@ from app.contexts.links.domain.link import (
     PublicCode,
     Visibility,
 )
+from tests.support import MemoryRepository
 
 
 @pytest.mark.parametrize(
@@ -56,3 +66,23 @@ async def test_api_accepts_only_client_private_visibility(identity_client, issue
         assert response.status_code == status
         if status == 201:
             assert response.json()["visibility"] == "client_private"
+
+
+async def test_initial_binding_never_restores_a_private_client_or_disabled_organization():
+    issuer = "https://issuer.example.test"
+    repository = MemoryRepository(issuer)
+    handler = BindOrganizationHandler(repository)
+    organization = OrganizationId.new()
+    command = BindOrganizationCommand(issuer, organization, "Worker", ("private",), initial=True)
+    context = Mock(spec=Invocation)
+    for _ in range(2):
+        await handler.execute(command, context=context)
+        assert repository.bindings[organization].private_clients == ("private",)
+    await repository.disable(issuer, organization)
+    with pytest.raises(ValueError, match="disabled"):
+        await handler.execute(command, context=context)
+    assert not repository.bindings[organization].is_active
+    await repository.bind(issuer, organization, "Other", ("other",))
+    with pytest.raises(ValueError, match="changed"):
+        await handler.execute(command, context=context)
+    assert repository.bindings[organization].private_clients == ("other",)

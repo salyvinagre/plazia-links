@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from plazia_tooling.config import ToolConfigError
 from plazia_tooling.delivery.application.commands.ensure_dependency.handler import (
     DependencyCatalog,
     DependencyPhase,
@@ -14,11 +15,13 @@ from plazia_tooling.release.configuration import (
     ReleaseConfiguration,
     ReleaseConfigurationProjection,
 )
+from plazia_tooling.release.hooks import HookExecutionPhase, ReleaseHookExecution
 from plazia_tooling.release.secrets import ReleaseSecretProjection
 from plazia_tooling.stack.build import StackImageBuildConfig
 
 from app.platform.settings import IdentitySettings, PublicSettings, Settings, WorkerSettings
 from tools.environment import LinksEnvironment
+from tools.jobs import PrivateClientHook
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -269,10 +272,6 @@ def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
         "PLZK_COMPLIANCE_CLIENT_SECRET": ("application.client_secret", "compliance-quotes", None),
         "PLZK_IDENTITY_DOMAIN": ("environment.preferred_issuer", "selected", None),
         "PLZK_IDENTITY_API_ID": ("api.id", "links", None),
-        "PLZK_IDENTITY_LINK_READ_SCOPE_ID": ("api_scope.id", "links", "read"),
-        "PLZK_IDENTITY_LINK_UPDATE_SCOPE_ID": ("api_scope.id", "links", "update"),
-        "PLZK_IDENTITY_LINK_DELETE_SCOPE_ID": ("api_scope.id", "links", "delete"),
-        "PLZK_IDENTITY_POOL_CREATE_SCOPE_ID": ("api_scope.id", "links", "pools-create"),
     }.items() <= selectors.items()
     assert any(
         output.key == "PLZK_IDENTITY_AUDIENCE" and output.source == "api.audience"
@@ -491,3 +490,13 @@ def test_links_credentials_are_scoped_to_the_admitted_database(database_id):
         ROOT, {"PLZK_SCHEMA_DATABASE_ID": database_id}, plan_environment="preview"
     )
     assert provider.generated_secret_scope() == database_id
+
+
+async def test_private_binding_rejects_operator_approval():
+    with pytest.raises(ToolConfigError, match="admitted organization workload"):
+        await PrivateClientHook().execute(
+            repo_root=ROOT,
+            execution=ReleaseHookExecution("up", HookExecutionPhase.BEFORE_UP),
+            environment={"PLZI_APPROVED_WORKLOAD": "untrusted"},
+            config={},
+        )
