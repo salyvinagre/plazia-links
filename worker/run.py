@@ -1,4 +1,4 @@
-"""Run Links activation jobs, retention or the Delivery receipt reader."""
+"""Run one Links activation and receipt batch or the retention job."""
 
 import asyncio
 import json
@@ -13,11 +13,7 @@ from shared_delivery.installations import ProvisionInstallationRequest
 from shared_delivery.messages import MessageChannelRequest
 from shared_http.httpx import HttpxClient, HttpxTextClient
 from shared_identity import BusinessId, OrganizationId
-from shared_notifications import (
-    NotificationsClient,
-    NotificationsFeedError,
-    NotificationsRequestError,
-)
+from shared_notifications import NotificationsClient
 from shared_notifications.feed import DeliveryFeedReader
 from shared_persistence.inbox import PostgresEventInbox
 
@@ -59,7 +55,6 @@ class WorkerRuntime:
         self._identity_http = HttpxClient(follow_redirects=False)
         self._issuer = origin.issuer
         self._telemetry = build_telemetry(settings, "worker")
-        self._interval = settings.interval
 
     def _client(self, scope: str) -> NotificationsClient:
         settings = self._settings
@@ -74,7 +69,7 @@ class WorkerRuntime:
             scope=scope,
         )
 
-    async def _read_events(self) -> None:
+    async def _read_events(self, deadline: float) -> None:
         settings, beneficiary = self._settings, self._beneficiary
         request = ProvisionInstallationRequest(
             purpose="links.activation",
@@ -83,22 +78,9 @@ class WorkerRuntime:
             ),
         )
         delivery = self._client("delivery_installations:manage events:read messages:read")
-        delay = self._interval
-        while True:
-            try:
-                installation = await delivery.provision_installation(
-                    request, idempotency_key=f"links.activation:{settings.delivery_client_id}"
-                )
-                break
-            except NotificationsRequestError as error:
-                if error.outcome == "rejected" and error.status_code != 429:
-                    raise
-                get_logger(__name__).warning(
-                    "Delivery installation unavailable (%s)",
-                    error.status_code or type(error.__cause__ or error).__name__,
-                )
-                await asyncio.sleep(max(delay, (error.retry_after_ms or 0) / 1000))
-                delay = min(delay * 2, 60)
+        installation = await delivery.provision_installation(
+            request, idempotency_key=f"links.activation:{settings.delivery_client_id}"
+        )
         if (
             installation.purpose != request.purpose
             or installation.channel.options != request.channel.options
@@ -116,41 +98,39 @@ class WorkerRuntime:
         reader = DeliveryFeedReader(
             client=delivery, beneficiary=beneficiary, inbox=inbox, apply=self._queue.apply_delivery
         )
-        while True:
-            try:
-                await reader.follow()
-            except NotificationsFeedError as error:
-                if error.code is not None:
-                    raise
-                get_logger(__name__).warning("Delivery feed temporarily unavailable")
-                await asyncio.sleep(self._interval)
+        await reader.catch_up(deadline=deadline)
 
-    async def run(self, *, cleanup: bool = False, read_events: bool = False) -> None:
-        budget = 90.0
-        deadline = monotonic() + budget
+    async def _send(self, deadline: float) -> None:
         try:
-            if read_events:
-                await self._read_events()
-                return
+            async with asyncio.timeout(max(0.0, deadline - monotonic())):
+                await self._queue.sample(self._telemetry)
+        except Exception as error:
+            get_logger(__name__).warning(
+                "Activation queue sample failed", extra={"error_type": type(error).__name__}
+            )
+        workflow = ActivationEmailsWorkflow(
+            self._queue, self._client("messages:create messages:read"), self._telemetry
+        )
+        # Finish a claimed submission even when its deadline expires in flight.
+        for _ in range(16):
+            if monotonic() >= deadline or not await workflow.run_once():
+                break
+
+    async def run(self, *, cleanup: bool = False) -> None:
+        budget = 90.0
+        try:
             if cleanup:
                 async with asyncio.timeout(budget):
                     await self._queue.cleanup()
                 return
-            try:
-                async with asyncio.timeout(max(0.0, deadline - monotonic())):
-                    await self._queue.sample(self._telemetry)
-            except Exception as error:
-                get_logger(__name__).warning(
-                    "Activation queue sample failed",
-                    extra={"error_type": type(error).__name__},
-                )
-            workflow = ActivationEmailsWorkflow(
-                self._queue, self._client("messages:create messages:read"), self._telemetry
+            deadline = monotonic() + budget
+            # A feed outage must not cancel an in-flight submission or vice versa.
+            results = await asyncio.gather(
+                self._read_events(deadline), self._send(deadline), return_exceptions=True
             )
-            # A claimed submission can finish and bind its receipt after the deadline.
-            for _ in range(16):
-                if monotonic() >= deadline or not await workflow.run_once():
-                    break
+            for result in results:
+                if isinstance(result, BaseException):
+                    raise result
         finally:
             try:
                 await asyncio.gather(self._http.aclose(), self._identity_http.aclose())
@@ -163,16 +143,10 @@ class WorkerRuntime:
 
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
-    modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--cleanup", action="store_true")
-    modes.add_argument("--read-events", action="store_true")
+    parser.add_argument("--cleanup", action="store_true")
     options = parser.parse_args()
     try:
-        asyncio.run(
-            WorkerRuntime(WorkerSettings(), PublicSettings()).run(
-                cleanup=options.cleanup, read_events=options.read_events
-            )
-        )
+        asyncio.run(WorkerRuntime(WorkerSettings(), PublicSettings()).run(cleanup=options.cleanup))
     except KeyboardInterrupt:
         pass
     except Exception as error:

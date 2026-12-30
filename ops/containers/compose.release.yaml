@@ -20,7 +20,7 @@ services:
       PLZK_IDENTITY_WAITING_TITLE_ES:
       PLZK_IDENTITY_MACHINE_ISSUERS: ${PLZK_IDENTITY_MACHINE_ISSUERS:-[]}
     networks: [postgres, plazia-edge, plazia-services]
-  activation-email: &delivery-runtime
+  activation-email:
     entrypoint: [/bin/sh, /usr/local/bin/step-tls, root]
     networks: [postgres, plazia-services, plazia-pki, egress]
     environment:
@@ -36,8 +36,6 @@ services:
       PLZK_WORKER_DELIVERY_ORGANIZATION_ID:
       PLZK_WORKER_DELIVERY_SENDER:
       PLZK_WORKER_DELIVERY_CLIENT_ID:
-  delivery-reader:
-    <<: *delivery-runtime
 networks:
   postgres:
     name: ${PLZ_POSTGRES_NETWORK:?Select the admitted PostgreSQL network}

@@ -168,9 +168,18 @@ def worker_settings():
     )
 
 
+@pytest.fixture
+def receipts(monkeypatch):
+    from worker.run import WorkerRuntime
+
+    reader = AsyncMock()
+    monkeypatch.setattr(WorkerRuntime, "_read_events", reader)
+    return reader
+
+
 @pytest.mark.parametrize("flush_failure", [False, True])
 async def test_job_failure_closes_telemetry_and_can_be_retried(
-    monkeypatch, caplog, flush_failure, worker_settings
+    monkeypatch, caplog, flush_failure, worker_settings, receipts
 ):
     import worker.run as worker
 
@@ -195,7 +204,7 @@ async def test_job_failure_closes_telemetry_and_can_be_retried(
 
 @pytest.mark.parametrize("audience", ["", "https://delivery.example/api/v1"])
 async def test_worker_keeps_the_delivery_audience_on_private_transport(
-    monkeypatch, worker_settings, audience
+    monkeypatch, worker_settings, audience, receipts
 ):
     import worker.run as worker
 
@@ -221,7 +230,9 @@ async def test_worker_keeps_the_delivery_audience_on_private_transport(
 
 
 @pytest.mark.parametrize("cleanup", [False, True])
-async def test_job_runs_a_bounded_batch_or_retention(monkeypatch, cleanup, worker_settings):
+async def test_job_runs_a_bounded_batch_or_retention(
+    monkeypatch, cleanup, worker_settings, receipts
+):
     import worker.run as worker
 
     monkeypatch.setattr(worker, "SchemaAuthority", Mock())
@@ -235,10 +246,11 @@ async def test_job_runs_a_bounded_batch_or_retention(monkeypatch, cleanup, worke
     await runtime.run(cleanup=cleanup)
     assert workflow.run_once.await_count == (0 if cleanup else 16)
     assert queue.cleanup.await_count == int(cleanup)
+    assert receipts.await_count == int(not cleanup)
 
 
 async def test_job_finishes_inflight_attempt_without_claiming_after_deadline(
-    monkeypatch, worker_settings
+    monkeypatch, worker_settings, receipts
 ):
     import worker.run as worker
 
@@ -275,7 +287,10 @@ async def test_job_finishes_inflight_attempt_without_claiming_after_deadline(
     assert attempts == 1
 
 
-async def test_receipt_reader_stops_without_starting_scheduled_jobs(monkeypatch, worker_settings):
+@pytest.mark.parametrize("feed_outage", [False, True])
+async def test_activation_drains_receipts_even_with_an_empty_queue(
+    monkeypatch, worker_settings, feed_outage
+):
     import worker.run as worker
 
     queue, workflow, reader = AsyncMock(), AsyncMock(), AsyncMock()
@@ -287,18 +302,11 @@ async def test_receipt_reader_stops_without_starting_scheduled_jobs(monkeypatch,
     delivery = AsyncMock()
     consumer_id = str(DeliveryConsumerId.new())
 
-    pause = AsyncMock()
-    monkeypatch.setattr(worker.asyncio, "sleep", pause)
-
     async def provision(request, *, idempotency_key):
         assert request.purpose == "links.activation"
         assert request.channel.name == "email"
         assert request.channel.options.sender == "links@example.test"
         assert idempotency_key == "links.activation:links"
-        if delivery.provision_installation.await_count <= 2:
-            raise worker.NotificationsRequestError(
-                "no worker", outcome="ambiguous", status_code=503
-            )
         return Mock(purpose=request.purpose, channel=request.channel, consumer_id=consumer_id)
 
     delivery.provision_installation.side_effect = provision
@@ -306,27 +314,28 @@ async def test_receipt_reader_stops_without_starting_scheduled_jobs(monkeypatch,
     monkeypatch.setattr(worker.NotificationsClient, "from_identity", client)
     inbox = Mock()
     monkeypatch.setattr(worker, "PostgresEventInbox", inbox)
-    reader.follow.side_effect = asyncio.CancelledError
-
-    with pytest.raises(asyncio.CancelledError):
-        await worker.WorkerRuntime(*worker_settings).run(read_events=True)
-
-    assert [call.args[0] for call in pause.await_args_list] == [
-        worker_settings[0].interval,
-        worker_settings[0].interval * 2,
-    ]
-    assert "messages:create" not in client.call_args.kwargs["scope"]
+    workflow.run_once.return_value = False
+    runtime = worker.WorkerRuntime(*worker_settings)
+    if feed_outage:
+        reader.catch_up.side_effect = OSError("offline")
+        with pytest.raises(OSError, match="offline"):
+            await runtime.run()
+    else:
+        await runtime.run()
+    assert {call.kwargs["scope"] for call in client.call_args_list} == {
+        "delivery_installations:manage events:read messages:read",
+        "messages:create messages:read",
+    }
     assert inbox.call_args.kwargs["scope"] == worker.event_partition_key(
         consumer_id, worker_settings[0].delivery_business_id, None
     )
-    reader.follow.assert_awaited_once()
-    workflow.run_once.assert_not_awaited()
+    reader.catch_up.assert_awaited_once()
+    reader.follow.assert_not_awaited()
+    workflow.run_once.assert_awaited_once()
     queue.cleanup.assert_not_awaited()
 
-    delivery.provision_installation.side_effect = worker.NotificationsRequestError(
-        "denied", outcome="rejected", status_code=403
-    )
-    with pytest.raises(worker.NotificationsRequestError, match="denied"):
-        await worker.WorkerRuntime(*worker_settings).run(read_events=True)
-    assert pause.await_count == 2
-    reader.follow.assert_awaited_once()
+    delivery.provision_installation.return_value = Mock(purpose="invalid")
+    delivery.provision_installation.side_effect = None
+    with pytest.raises(ValueError, match="different activation route"):
+        await worker.WorkerRuntime(*worker_settings).run()
+    reader.catch_up.assert_awaited_once()

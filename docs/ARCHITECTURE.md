@@ -49,9 +49,10 @@ subscriptions, jobs and visit aggregates.
 
 The release controller starts independent activation-email and cleanup jobs.
 The activation queue commits a frozen Delivery intent before submitting it with
-its stable idempotency key. A private reader applies scoped Delivery events
-through a durable inbox. Admission binds the message ID. Provider acceptance
-records the send time, even when the event arrives before the submit response.
+its stable idempotency key. The same job uses a separate scope to read Delivery
+receipts and applies them through the durable inbox, even when the queue is
+empty. Admission binds the message ID. Provider acceptance records the send
+time, even when the event arrives before the submit response.
 [Worker operations](DEPLOYMENT.md#worker-and-delivery)
 
 Public resolution stays a pure query. The HTTP adapter dispatches a separate

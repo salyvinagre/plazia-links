@@ -130,7 +130,6 @@ delivery:
           - schema-finish
           - api
           - activation-email
-          - delivery-reader
           env_name: PLZK_IMAGE
         flyway:
           services:
@@ -145,7 +144,6 @@ delivery:
         services:
         - api
         - activation-email
-        - delivery-reader
         - schema-prepare
         - schema-finish
         sources:
@@ -165,16 +163,14 @@ delivery:
         - PLZK_OPENFGA_STORE_ID
         - PLZK_OPENFGA_MODEL_ID
         - PLZK_IDENTITY_CLIENT_SECRET
-        activation-email: &delivery-secrets
+        activation-email:
         - PLZK_TELEMETRY_OTLP_HEADERS
         - PLZK_WORKER_DATABASE_URL
         - PLZK_WORKER_DELIVERY_CLIENT_SECRET
         - PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK
-        delivery-reader: *delivery-secrets
       secret_environment:
-        activation-email: &worker-export
+        activation-email:
           PLZK_WORKER_TELEMETRY_OTLP_HEADERS_FILE: PLZK_TELEMETRY_OTLP_HEADERS
-        delivery-reader: *worker-export
       required_env:
       - PLZK_OPENFGA_URL
       stack:
@@ -194,7 +190,6 @@ delivery:
           - schema-finish
           - api
           - activation-email
-          - delivery-reader
         up:
           steps:
           - kind: compose
@@ -298,7 +293,7 @@ delivery:
         kind: production
         configuration:
         - selector: PLZK_CONFIG
-          services: [api, activation-email, delivery-reader, schema-prepare, schema-finish]
+          services: [api, activation-email, schema-prepare, schema-finish]
           sources:
           - ops/containers/config/runtime.toml
           - ops/containers/config/production.toml

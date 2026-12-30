@@ -11,7 +11,7 @@ through `PLZK_CONFIG_FILE`. The configuration sections are `[app]`,
 | Consumer | Secret selectors |
 | --- | --- |
 | API | `PLZK_DATABASE_URL`, `PLZK_REDIS_URL`, `PLZK_OPENFGA_STORE_ID`, `PLZK_OPENFGA_MODEL_ID`, `PLZK_IDENTITY_CLIENT_SECRET` |
-| Scheduled jobs and Delivery reader | `PLZK_WORKER_DATABASE_URL`, `PLZK_WORKER_DELIVERY_CLIENT_SECRET`, `PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK` |
+| Scheduled jobs | `PLZK_WORKER_DATABASE_URL`, `PLZK_WORKER_DELIVERY_CLIENT_SECRET`, `PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK` |
 | Owner CLI and schema prepare/finish | `PLZK_SCHEMA_DATABASE_URL` |
 | Flyway | `PLZK_FLYWAY_USER_TOML` |
 
@@ -101,9 +101,10 @@ the current release ID. A missing controller binding blocks the deployment.
 
 The passive Delivery dependency provides the transport and OAuth audience.
 Root selects the sender and trusted issuers. Links never deploys Delivery or
-reads its credentials. Keep these inputs out of the application environment file. A private endpoint can
-have an independently registered audience. Identity resolves the exact resource
-and scopes before startup. Check provider readiness separately.
+reads its credentials. Keep these inputs out of the application environment
+file. A private endpoint can have an independently registered audience.
+Identity resolves the exact resource and scopes before startup. Check provider
+readiness separately.
 
 Compose uses the retained image and the zero-replica
 `activation-email` service. Kubernetes uses native Jobs. A native delivery
@@ -112,15 +113,13 @@ for a separate retention invocation. Delivery starts up to 16 attempts and
 stops claiming new work after 90 seconds. An in-flight attempt can finish and
 commit after that window.
 
-The private `delivery-reader` service runs `python -m worker.run --read-events`.
-It applies Delivery receipts to the admitted beneficiary partition and resumes
-from the durable inbox checkpoint. The release selects the transport origin,
-registered OAuth audience and sender. Identity supplies the dedicated client
-credentials, beneficiary and DPoP key. The reader requests an installation for
-`links.activation` using a stable key and partitions the inbox by the returned
-consumer and beneficiary. It retries temporary outages with backoff. Check
-for an active email agent with the configured sender before testing delivery.
-A rejected grant or a different returned route requires owner investigation.
+The activation job also reads receipts without long polling. It checks the
+installation for `links.activation` using a stable key and verifies the returned
+route. It uses separate tokens for reading and submitting, and applies events in
+the durable inbox partition for the admitted consumer and beneficiary. Each
+firing checks receipts even when the queue is empty. A failed operation waits
+for the other to finish and reports failure to the controller. A rejected
+grant or a different returned route requires owner investigation.
 The worker replays the frozen activation intent and idempotency key after
 an uncertain response. Remote admission and provider acceptance are separate.
 

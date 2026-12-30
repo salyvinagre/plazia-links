@@ -8,5 +8,4 @@ machine_issuers = []
 allow_insecure_loopback = false
 
 [worker]
-interval = 5
 telemetry_export_driver = "otel"

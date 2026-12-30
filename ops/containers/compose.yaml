@@ -55,7 +55,7 @@ services:
       PLZK_OPENFGA_URL: ${PLZK_OPENFGA_URL:?Select the OpenFGA endpoint}
     depends_on:
       schema-finish: {condition: service_completed_successfully}
-  activation-email: &delivery
+  activation-email:
     <<: *runtime
     scale: 0
     restart: "no"
@@ -63,11 +63,3 @@ services:
     healthcheck: {disable: true}
     environment:
       PLZK_IDENTITY_PUBLIC_BASE_URL: ${PLZK_IDENTITY_PUBLIC_BASE_URL:?Select the public origin}
-  delivery-reader:
-    <<: *delivery
-    scale: 1
-    restart: unless-stopped
-    stop_signal: SIGINT
-    command: [python, -m, worker.run, --read-events]
-    depends_on:
-      schema-finish: {condition: service_completed_successfully}

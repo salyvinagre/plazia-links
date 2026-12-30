@@ -132,15 +132,19 @@ def test_plzk_secret_file_toml_precedence_and_guard(monkeypatch, tmp_path):
 
     config = tmp_path / "runtime.toml"
     config.write_text(
-        "[worker]\ninterval=9\n[identity]\nsession_ttl=600\n"
+        '[worker]\ndelivery_sender="configured@example.test"\n[identity]\nsession_ttl=600\n'
         'machine_issuers=["https://machine.example"]\n'
     )
     config.chmod(0o600)
     monkeypatch.setenv("PLZK_CONFIG_FILE", str(config))
-    assert WorkerSettings().interval == 9 and IdentitySettings().session_ttl == 600
+    assert (
+        WorkerSettings().delivery_sender == "configured@example.test"
+        and IdentitySettings().session_ttl == 600
+    )
     assert IdentitySettings().machine_issuers == ("https://machine.example",)
-    monkeypatch.setenv("PLZK_WORKER_INTERVAL", "7")
-    assert WorkerSettings().interval == 7 and WorkerSettings(interval=3).interval == 3
+    monkeypatch.setenv("PLZK_WORKER_DELIVERY_SENDER", "env@example.test")
+    assert WorkerSettings().delivery_sender == "env@example.test"
+    assert WorkerSettings(delivery_sender="job@example.test").delivery_sender == "job@example.test"
     secret = tmp_path / "database-url"
     secret.write_text("postgresql://links_app@db/links")
     secret.chmod(0o600)

@@ -79,12 +79,6 @@ def test_delivery_configuration_survives_release_projection(monkeypatch, tmp_pat
     )
 
 
-def test_worker_release_stop_uses_asyncio_cancellation():
-    services = yaml.safe_load((ROOT / "ops/containers/compose.yaml").read_text())["services"]
-    assert services["delivery-reader"]["stop_signal"] == "SIGINT"
-    assert "stop_signal" not in services["api"]
-
-
 @pytest.mark.parametrize("port", ["invalid", "65536", "-1"])
 def test_public_origins_reject_invalid_ports(port):
     with pytest.raises(ValueError):
@@ -125,7 +119,6 @@ def test_ordered_deployment_projection_is_consumed_by_each_runtime(
     expected = "production" if environment == "production" else "preview"
     assert Settings().environment == WorkerSettings().environment == expected
     assert not IdentitySettings().allow_insecure_loopback
-    assert WorkerSettings().interval == 5
     assert config_file.stat().st_mode & 0o777 == 0o444
     assert tmp_path.stat().st_mode & 0o077 == 0
     assert selected.enabled == (environment != "production")
@@ -314,7 +307,6 @@ def test_shared_secret_projection_mounts_credentials_only_into_their_consumers(t
     payload = yaml.safe_load(projection.compose_file.read_text())["services"]
     api = payload["api"]["environment"]
     worker = payload["activation-email"]["environment"]
-    assert payload["delivery-reader"]["environment"] == worker
     assert api["PLZK_DATABASE_URL_FILE"].endswith("plzk_database_url")
     assert api["PLZK_OPENFGA_MODEL_ID_FILE"].endswith("plzk_openfga_model_id")
     assert "PLZK_OPENFGA_MODEL_ID_FILE" not in worker
@@ -371,10 +363,7 @@ def test_release_topology_keeps_worker_and_owner_off_public_ingress():
         ",/run/plazia/secrets/plzk_flyway_user.toml"
     )
     assert base["services"]["api"]["healthcheck"]["test"][-1] == "/readyz"
-    reader = base["services"]["delivery-reader"]
-    assert reader["command"] == ["python", "-m", "worker.run", "--read-events"]
-    assert reader["scale"] == 1
-    assert services["delivery-reader"] == services["activation-email"]
+    assert "delivery-reader" not in base["services"]
     job = base["services"]["activation-email"]
     assert job["healthcheck"]["disable"]
     assert job["scale"] == 0 and job["restart"] == "no"

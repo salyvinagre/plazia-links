@@ -85,7 +85,6 @@ class WorkerSettings(ServiceSettings):
     delivery_client_id: str = ""
     delivery_client_secret: SecretStr = Field(default=SecretStr(""), exclude=True, repr=False)
     delivery_dpop_private_jwk: SecretStr = Field(default=SecretStr(""), exclude=True, repr=False)
-    interval: float = Field(default=5, ge=0.1, le=60)
 
 
 class OwnerSettings(RuntimeSettings):
