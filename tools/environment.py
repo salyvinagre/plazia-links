@@ -108,17 +108,9 @@ def build_registry() -> EnvRegistry:
                 consumer=EnvConsumer.ENVIRONMENT_PROVIDER,
                 surface=EnvSurface.INTERNAL,
                 category=EnvCategory.DOMAIN,
-                visibility=EnvVisibility.PRIVATE
-                if name.endswith("_SECRET")
-                else EnvVisibility.EXPORTED,
-                secret=name.endswith("_SECRET"),
+                visibility=EnvVisibility.EXPORTED,
             )
-            for name in (
-                "PLZK_COMPLIANCE_CLIENT_ID",
-                "PLZK_COMPLIANCE_CLIENT_SECRET",
-                "PLZK_IDENTITY_DOMAIN",
-                "PLZK_IDENTITY_API_ID",
-            )
+            for name in ("PLZK_IDENTITY_DOMAIN", "PLZK_IDENTITY_API_ID")
         )
         + (
             EnvVariable(

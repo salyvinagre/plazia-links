@@ -1,0 +1,18 @@
+{
+  "applications": [{
+    "ref": "compliance-quotes",
+    "name": "plazia-compliance-quotes",
+    "type": "m2m",
+    "organization": "default",
+    "environment": "selected"
+  }],
+  "grants": [{
+    "application": "compliance-quotes",
+    "api": {"ref": "links"},
+    "scopes": [{"ref": "create"}, {"ref": "delete"}]
+  }],
+  "outputs": [
+    {"key": "PLZK_COMPLIANCE_CLIENT_ID", "source": "application.client_id", "ref": "compliance-quotes"},
+    {"key": "PLZK_COMPLIANCE_CLIENT_SECRET", "source": "application.client_secret", "ref": "compliance-quotes"}
+  ]
+}

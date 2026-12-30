@@ -235,9 +235,8 @@ def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
     assert organization.is_default and not document.installations
     apps = {app.ref: app for app in document.applications}
     grants = {grant.application: grant for grant in document.grants}
-    assert (
-        apps["delivery"].organization == apps["compliance-quotes"].organization == organization.ref
-    )
+    assert apps["delivery"].organization == organization.ref
+    assert "compliance-quotes" not in apps
     assert apps["links"].organization is None
     reference = resources["api_reference"]
     assert reference["api_id"] == grants["delivery"].api.selector
@@ -268,8 +267,6 @@ def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
         output.key: (output.source, output.ref, output.scope) for output in document.outputs
     }
     assert {
-        "PLZK_COMPLIANCE_CLIENT_ID": ("application.client_id", "compliance-quotes", None),
-        "PLZK_COMPLIANCE_CLIENT_SECRET": ("application.client_secret", "compliance-quotes", None),
         "PLZK_IDENTITY_DOMAIN": ("environment.preferred_issuer", "selected", None),
         "PLZK_IDENTITY_API_ID": ("api.id", "links", None),
     }.items() <= selectors.items()
@@ -284,7 +281,7 @@ def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
     assert {scope.ref for scope in grant.scopes} == {scope.ref for scope in api.scopes}
     provider = resolve_environment_provider(ROOT, selected, {})
     assert set(provider.generated_key_names) == {output.key for output in document.outputs}
-    assert "PLZK_COMPLIANCE_CLIENT_SECRET" in provider.generated_secret_key_names
+    assert not any(key.startswith("PLZK_COMPLIANCE_") for key in provider.generated_key_names)
     assert "PLAZIA_GIT_TOKEN" not in {variable.name for variable in provider.registry.variables}
     generated = resolve_hook_selectors(
         repo_root=ROOT, selection=selected, generated=True, unit="runtime"
@@ -294,7 +291,6 @@ def test_identity_enrollment_matches_the_browser_and_api_contract(environment):
         repo_root=ROOT, selection=selected, unit="runtime"
     ) == (
         "PLZK_IDENTITY_CLIENT_SECRET",
-        "PLZK_COMPLIANCE_CLIENT_SECRET",
         "PLZK_WORKER_DELIVERY_CLIENT_SECRET",
         "PLZK_WORKER_DELIVERY_DPOP_PRIVATE_JWK",
     )
