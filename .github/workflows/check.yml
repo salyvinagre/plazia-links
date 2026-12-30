@@ -50,7 +50,7 @@ jobs:
         token: ${{ secrets.PLAZIA_GIT_TOKEN }}
         github-server-url: https://git.home.arpa
         persist-credentials: false
-        ref: 2c8cb0d3c8ff8f88f7ebaf703f8e2eb1e1824576
+        ref: 2fba40d452dc8a433408be8d30d5354cdf9e0c8e
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: salyvinagre/plazia-operations
@@ -111,7 +111,7 @@ jobs:
         token: ${{ secrets.PLAZIA_GIT_TOKEN }}
         github-server-url: https://git.home.arpa
         persist-credentials: false
-        ref: 2c8cb0d3c8ff8f88f7ebaf703f8e2eb1e1824576
+        ref: 2fba40d452dc8a433408be8d30d5354cdf9e0c8e
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
         repository: salyvinagre/plazia-operations
